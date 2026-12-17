@@ -493,11 +493,11 @@ function applyTheme() {
 
 /* ---------- toast / undo ---------- */
 var lastDeleted = null;
-function toast(msg, withUndo) {
+function toast(msg, withUndo, ms) {
   var t = $("toast"); $("toastMsg").textContent = msg;
   $("toastUndo").classList.toggle("hidden", !withUndo);
   t.classList.add("show"); clearTimeout(t._h);
-  t._h = setTimeout(function(){ t.classList.remove("show"); if (withUndo) lastDeleted = null; }, withUndo ? 5200 : 2600);
+  t._h = setTimeout(function(){ t.classList.remove("show"); if (withUndo) lastDeleted = null; }, ms || (withUndo ? 5200 : 2600));
 }
 $("toastUndo").addEventListener("click", function(){
   if (!lastDeleted) return;
@@ -1271,17 +1271,19 @@ function renderProfile() {
     '<button class="edit-pill" type="button" data-set="addCategory" style="margin-top:12px">+ Add category</button>' +
     '<h2 class="group-title">Repeating</h2>' + recurRows +
     '<h2 class="group-title">Your data</h2>' +
-    setRow("⬇️", true, "Export backup", "Save a copy of everything", "export") +
-    setRow("⬆️", true, "Import backup", "Bring a backup back in", "import") +
+    '<p class="small muted" style="font-weight:800;margin:0 4px 14px;line-height:1.55">Before installing or updating, save a backup of everything — movements, budgets, categories, accounts and settings. Jar never sends it anywhere on her own; you choose where it goes ♡</p>' +
+    setRow("⬇️", true, "Export backup", "Download everything as one file", "export") +
+    setRow("☁️", true, "Save backup to cloud", "Pick Google Drive or another app", "cloud") +
+    setRow("⬆️", true, "Import backup", "Bring a backup file back in", "import") +
     '<details class="set-row"><summary>ℹ️ Tutorial</summary><div class="detail-body">' +
     'Tap the sparkly + button, then type or say a sentence inside Add: “I spent 5,000 on lunch”, “bus 1,500 Airtel Money”, “salary 100,000 bank”. ' +
     'Jar fills the screen in and waits for you to check it before saving — she never saves on her own. ' +
     'Inside Add you can also ask: “how much is left this month?” or “what did I spend most on?” ' +
     'Swipe a movement left to delete it, tap it to edit. Budget shows what is available per category; Insights tells you if you are broke or not; Accounts shows your balance and movements.</div></details>' +
     '<details class="set-row"><summary>💬 Help &amp; support</summary><div class="detail-body">' +
-    'Jar lives only on this phone — no account, no sign-in, nothing is sent anywhere. ' +
+    'Jar lives only on this phone — no account, no sign-in, nothing is sent anywhere on its own. ' +
     'Voice uses your phone\'s own speech recognition when it is available; if it is not, typing the same sentence works just as well. ' +
-    'Export a backup now and then so your jar is safe if you change phones.</div></details>' +
+    'Under “Your data” above, Export backup downloads everything as one file, and Save backup to cloud lets you pick Google Drive (or another app) yourself — then Import backup brings that file back in whenever you need it.</div></details>' +
     '<button class="danger-pill" type="button" data-set="reset">🗑️ Reset Jar on this phone</button>' +
     '<p class="small muted" style="text-align:center;font-weight:800;margin:18px 0 8px">Made with ♡ and one small duckling · Jar</p>';
 
@@ -1363,6 +1365,7 @@ function profileAction(action) {
   }
   else if (action === "addCategory") openCategoryForm(null);
   else if (action === "export") exportBackup();
+  else if (action === "cloud") saveBackupToCloud();
   else if (action === "import") $("importFile").click();
   else if (action === "reset") {
     openModal("Reset Jar?",
@@ -1423,28 +1426,95 @@ function openCategoryForm(idx) {
     save(); closeModal(); renderAll(); toast("Category saved ♡");
   });
 }
-function exportBackup() {
-  var blob = new Blob([JSON.stringify(state, null, 2)], { type:"application/json" });
+/* ---------- backup: export / cloud share / import ---------- */
+function makeBackupFile() {
+  var name = "jar-backup-" + todayStr() + ".json";
+  var text = JSON.stringify(state, null, 2);
+  var file = null;
+  try { file = new File([text], name, { type:"application/json" }); } catch (e) { file = null; }
+  return { name:name, text:text, file:file,
+           blob: file || new Blob([text], { type:"application/json" }) };
+}
+function downloadBackup(backup) {
   var a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "jar-backup-" + todayStr() + ".json";
+  a.href = URL.createObjectURL(backup.blob);
+  a.download = backup.name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
-  toast("Backup saved ⬇️ Keep it somewhere safe ♡");
+}
+function exportBackup() {
+  var backup = makeBackupFile();
+  downloadBackup(backup);
+  toast("Backup saved ⬇️ " + backup.name + " — keep it somewhere safe ♡", false, 5200);
+}
+function saveBackupToCloud() {
+  var backup = makeBackupFile();
+  var fallback = function(){
+    downloadBackup(backup);
+    toast("Saved to Downloads ♡ Upload " + backup.name + " to Google Drive to keep it in the cloud.", false, 7000);
+  };
+  if (!backup.file || !navigator.share || !navigator.canShare) { fallback(); return; }
+  var payload = { title:"Jar backup", text:"Jar backup — " + backup.name, files:[backup.file] };
+  var canShareFiles = false;
+  try { canShareFiles = navigator.canShare(payload); } catch (e) { canShareFiles = false; }
+  if (!canShareFiles) { fallback(); return; }
+  navigator.share(payload).then(function(){
+    toast("Backup shared ☁️ It is saved wherever you picked, bestie ♡", false, 5200);
+  }).catch(function(err){
+    if (err && err.name === "AbortError") {
+      toast("No problem ♡ Nothing was sent — your backup is still only on this phone.", false, 5200);
+    } else { fallback(); }
+  });
+}
+function isJarBackup(p) {
+  if (!p || typeof p !== "object" || Array.isArray(p)) return false;
+  if (!Array.isArray(p.txs)) return false;
+  var known = ["banks","investments","debts","lent","recurring","categories","settings"];
+  if (!known.some(function(k){ return p[k] !== undefined; })) return false;
+  var arrays = ["banks","investments","debts","lent","recurring","categories"];
+  for (var i = 0; i < arrays.length; i++) {
+    if (p[arrays[i]] !== undefined && !Array.isArray(p[arrays[i]])) return false;
+  }
+  if (p.settings !== undefined &&
+      (typeof p.settings !== "object" || p.settings === null || Array.isArray(p.settings))) return false;
+  if (Array.isArray(p.categories) && p.categories.some(function(c){
+    return !c || typeof c !== "object" || typeof c.name !== "string" || !c.name;
+  })) return false;
+  return p.txs.every(function(t){
+    return t && typeof t === "object" && !Array.isArray(t) &&
+      (t.type === "expense" || t.type === "income" || t.type === "transfer") &&
+      isFinite(+t.amount) &&
+      (t.date === undefined || /^\d{4}-\d{2}-\d{2}$/.test(String(t.date)));
+  });
 }
 $("importFile").addEventListener("change", function(e){
   var file = e.target.files && e.target.files[0];
+  e.target.value = "";
   if (!file) return;
   var reader = new FileReader();
+  reader.onerror = function(){
+    toast("Jar couldn't read that file, lovely — nothing was changed ♡", false, 5200);
+  };
   reader.onload = function(){
-    try {
-      var parsed = JSON.parse(String(reader.result));
-      if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.txs)) throw new Error("bad");
+    var parsed = null;
+    try { parsed = JSON.parse(String(reader.result)); } catch (err) { parsed = null; }
+    if (!isJarBackup(parsed)) {
+      toast("That file does not look like a Jar backup — nothing was changed ♡", false, 5200);
+      return;
+    }
+    var count = parsed.txs.length;
+    openModal("Bring this backup in?",
+      '<p style="font-weight:800;line-height:1.55;margin-top:0">' + esc(file.name) + ' has ' +
+      count + (count === 1 ? " movement" : " movements") + ' plus its budgets, categories, accounts and settings.</p>' +
+      '<p style="font-weight:800;line-height:1.55">It will <strong>replace everything currently in Jar on this phone</strong>. ' +
+      'If you want to keep what is here now, cancel and tap Export backup first ♡</p>',
+      '<button class="ghost-pill" type="button" data-close-modal>Keep what I have</button>' +
+      '<button class="save-pill" type="button" id="importYes">Yes, replace it</button>');
+    $("importYes").addEventListener("click", function(){
       state = normaliseState(parsed);
-      save(); viewYM = curYM(); renderAll();
-      toast("Backup brought back in ♡ Welcome home, duckling 🦆");
-    } catch (err) { toast("That file does not look like a Jar backup ♡"); }
-    e.target.value = "";
+      save(); applyTheme(); viewYM = curYM(); closeModal(); renderAll();
+      toast("Backup brought back in ♡ Welcome home, duckling 🦆", false, 5200);
+    });
   };
   reader.readAsText(file);
 });
