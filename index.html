@@ -227,8 +227,13 @@ body.on-add .wrap{padding-bottom:0}
 .delete-link{display:block;margin:4px auto 0;color:#e11d48;font-weight:900;padding:10px}
 .modal-back{position:fixed;inset:0;background:rgba(41,37,36,.45);z-index:80;display:none;align-items:flex-end;justify-content:center}
 .modal-back.open{display:flex}
-.modal{background:var(--card);border-radius:36px 36px 0 0;width:100%;max-width:640px;max-height:88vh;overflow-y:auto;padding:12px 22px calc(26px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
-.modal h3{font-family:"Baloo 2",sans-serif;font-size:1.45rem;margin:4px 0 14px;text-align:center;text-transform:uppercase}
+.modal{background:var(--card);border-radius:36px 36px 0 0;width:100%;max-width:640px;max-height:88vh;overflow-y:auto;overscroll-behavior:contain;padding:0 22px calc(26px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.modal h3{font-family:"Baloo 2",sans-serif;font-size:1.45rem;margin:4px 0 0;text-align:center;text-transform:uppercase}
+/* sticky grab zone: swipe the handle/title down to close the sheet */
+.modal-drag{position:sticky;top:0;z-index:3;background:var(--card);margin:0 -22px;padding:12px 22px 14px;border-radius:36px 36px 0 0;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
+.modal-drag:active{cursor:grabbing}
+.modal-back.open .modal.sheet-settled{animation:none}
+.modal.sheet-dragging{-webkit-user-select:none;user-select:none}
 .cat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px}
 .cat-grid button{display:flex;align-items:center;gap:9px;background:var(--row);border-radius:999px;padding:9px 14px 9px 9px;font-weight:900;text-align:left;border:2.5px solid transparent}
 .cat-grid button.on{border-color:var(--lav-deep);background:var(--lav-soft)}
@@ -470,8 +475,10 @@ try {
 
 <div class="modal-back" id="modalBack">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-    <div class="sheet-handle" aria-hidden="true"></div>
-    <h3 id="modalTitle">Choose</h3>
+    <div class="modal-drag" id="modalDrag">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <h3 id="modalTitle">Choose</h3>
+    </div>
     <div id="modalBody"></div>
     <div class="modal-actions" id="modalActions"></div>
   </div>
@@ -1108,16 +1115,33 @@ function renderAccounts() {
 
 /* ---------- modal ---------- */
 var modalOnClose = null, modalCloseTimer = null;
+var sheetDrag = null, sheetDragTimer = null, sheetSuppressClickUntil = 0;
+function sheetModal() { return $("modalBack").querySelector(".modal"); }
+function clearSheetDragStyles() {
+  var back = $("modalBack"), sheet = sheetModal();
+  sheet.style.transform = ""; sheet.style.transition = "";
+  back.style.backgroundColor = ""; back.style.transition = ""; back.style.pointerEvents = "";
+  sheet.classList.remove("sheet-dragging");
+}
 function openModal(title, bodyHTML, actionsHTML) {
   if (modalCloseTimer) { clearTimeout(modalCloseTimer); modalCloseTimer = null; }
+  if (sheetDragTimer) { clearTimeout(sheetDragTimer); sheetDragTimer = null; }
+  sheetDrag = null;
+  var back = $("modalBack"), wasOpen = back.classList.contains("open");
+  clearSheetDragStyles();
+  if (!wasOpen) sheetModal().classList.remove("sheet-settled");
   $("modalTitle").textContent = title;
   $("modalBody").innerHTML = bodyHTML;
   $("modalActions").innerHTML = actionsHTML || '<button class="ghost-pill" type="button" data-close-modal>Close</button>';
-  $("modalBack").classList.remove("closing");
-  $("modalBack").classList.add("open");
+  back.classList.remove("closing");
+  back.classList.add("open");
 }
 function closeModal() {
   var back = $("modalBack");
+  if (sheetDragTimer) { clearTimeout(sheetDragTimer); sheetDragTimer = null; }
+  sheetDrag = null;
+  clearSheetDragStyles();
+  sheetModal().classList.remove("sheet-settled");
   if (back.classList.contains("open") && !reduceMotion) {
     back.classList.remove("open"); back.classList.add("closing");
     if (modalCloseTimer) clearTimeout(modalCloseTimer);
@@ -1130,6 +1154,157 @@ function closeModal() {
 $("modalBack").addEventListener("click", function(e){
   if (e.target === $("modalBack") || e.target.closest("[data-close-modal]")) closeModal();
 });
+/* a swipe-down must not also tap whatever was under the finger */
+$("modalBack").addEventListener("click", function(e){
+  if (Date.now() < sheetSuppressClickUntil) { e.preventDefault(); e.stopPropagation(); }
+}, true);
+
+/* Swipe the sheet down to close it — back to the page underneath,
+   no reload. Grab the handle/title any time, or pull down from the
+   top of the content when it is scrolled to the top; scrolling the
+   content normally still works. Past a quarter of the sheet (or a
+   quick flick) it slides away, otherwise it springs back. */
+function currentSheetY(sheet) {
+  try {
+    var t = getComputedStyle(sheet).transform;
+    if (t && t !== "none") return Math.max(0, new DOMMatrixReadOnly(t).m42);
+  } catch (err) {}
+  return 0;
+}
+function sheetDragBegin(y, x, fromHeader, now) {
+  var back = $("modalBack");
+  if (!back.classList.contains("open") || back.classList.contains("closing")) return false;
+  if (sheetDragTimer) { clearTimeout(sheetDragTimer); sheetDragTimer = null; }
+  var sheet = sheetModal(), baseY = currentSheetY(sheet);
+  back.style.transition = "";
+  if (baseY > 0) { /* grabbed mid-spring-back: freeze where it is */
+    sheet.classList.add("sheet-settled");
+    sheet.style.transition = "none";
+    sheet.style.transform = "translateY(" + baseY + "px)";
+  }
+  sheetDrag = { startY:y, startX:x, baseY:baseY, dy:baseY, active:false,
+                fromHeader:!!fromHeader, lastY:y, lastT:now || Date.now(), vel:0 };
+  return true;
+}
+function sheetDragMove(y, x, now) {
+  if (!sheetDrag) return false;
+  now = now || Date.now();
+  var sheet = sheetModal();
+  if (!sheetDrag.active && !sheetDrag.fromHeader && sheet.scrollTop > 0) {
+    /* content is still scrolling back to its top — rebase so the
+       sheet only starts following once the top is reached */
+    sheetDrag.startY = y; sheetDrag.startX = x;
+    sheetDrag.lastY = y; sheetDrag.lastT = now; sheetDrag.vel = 0;
+    return false;
+  }
+  var dt = now - sheetDrag.lastT;
+  if (dt >= 0) {
+    /* max(dt,4): a flick can land several moves in the same millisecond */
+    var v = Math.min((y - sheetDrag.lastY) / Math.max(dt, 4), 3);
+    sheetDrag.vel = sheetDrag.vel * 0.7 + v * 0.3;
+    sheetDrag.lastY = y; sheetDrag.lastT = now;
+  }
+  var rawY = y - sheetDrag.startY, rawX = x - sheetDrag.startX;
+  if (!sheetDrag.active) {
+    if (rawY > 8 && rawY > Math.abs(rawX)) {
+      sheetDrag.active = true;
+      sheet.classList.add("sheet-settled", "sheet-dragging");
+    } else return false;
+  }
+  var dy = Math.max(0, sheetDrag.baseY + rawY);
+  sheetDrag.dy = dy;
+  sheet.style.transition = "none";
+  sheet.style.transform = "translateY(" + dy + "px)";
+  var p = Math.min(1, dy / Math.max(1, sheet.offsetHeight));
+  $("modalBack").style.backgroundColor =
+    "rgba(41,37,36," + (0.45 * (1 - p * 0.85)).toFixed(3) + ")";
+  return true;
+}
+function sheetDragEnd(cancelled, now) {
+  if (!sheetDrag) return;
+  var d = sheetDrag; sheetDrag = null;
+  var sheet = sheetModal(), back = $("modalBack");
+  sheet.classList.remove("sheet-dragging");
+  if (!d.active && d.baseY <= 0) return;
+  if (d.active) sheetSuppressClickUntil = Date.now() + 400;
+  var h = sheet.offsetHeight || 1;
+  var vel = ((now || Date.now()) - d.lastT > 90) ? 0 : d.vel;
+  var shouldClose = !cancelled && (d.dy > h * 0.25 || (d.dy > 48 && vel > 0.45));
+  if (reduceMotion) {
+    if (shouldClose) closeModal(); else clearSheetDragStyles();
+    return;
+  }
+  sheet.classList.add("sheet-settled");
+  sheet.style.transition = "transform .3s cubic-bezier(.22,.61,.36,1)";
+  back.style.transition = "background-color .3s ease";
+  void sheet.offsetHeight; /* flush, so the slide starts from the finger */
+  if (shouldClose) {
+    back.style.pointerEvents = "none";
+    sheet.style.transform = "translateY(" + (h + 48) + "px)";
+    back.style.backgroundColor = "rgba(41,37,36,0)";
+    sheetDragTimer = setTimeout(function(){
+      sheetDragTimer = null;
+      back.classList.remove("open");
+      clearSheetDragStyles();
+      if (modalOnClose) { var f = modalOnClose; modalOnClose = null; f(); }
+    }, 320);
+  } else {
+    sheet.style.transform = "translateY(0px)";
+    back.style.backgroundColor = "rgba(41,37,36,.45)";
+    sheetDragTimer = setTimeout(function(){
+      sheetDragTimer = null;
+      clearSheetDragStyles();
+    }, 340);
+  }
+}
+(function(){
+  var sheet = sheetModal();
+  sheet.addEventListener("pointerdown", function(e){
+    var fromHeader = !!e.target.closest("#modalDrag");
+    if (e.pointerType === "touch" && !fromHeader) return; /* touch below */
+    if (e.button !== undefined && e.button > 0) return;
+    if (e.target.closest("input,select,textarea")) return;
+    if (sheetDragBegin(e.clientY, e.clientX, fromHeader, e.timeStamp)) {
+      sheetDrag.pointerId = e.pointerId;
+      if (fromHeader) { try { sheet.setPointerCapture(e.pointerId); } catch (err) {} }
+    }
+  });
+  sheet.addEventListener("pointermove", function(e){
+    if (!sheetDrag || sheetDrag.pointerId !== e.pointerId) return;
+    if (sheetDragMove(e.clientY, e.clientX, e.timeStamp)) {
+      e.preventDefault();
+      try { sheet.setPointerCapture(e.pointerId); } catch (err) {}
+    }
+  });
+  function pointerDone(e) {
+    if (!sheetDrag || sheetDrag.pointerId !== e.pointerId) return;
+    sheetDragEnd(e.type === "pointercancel", e.timeStamp);
+  }
+  sheet.addEventListener("pointerup", pointerDone);
+  sheet.addEventListener("pointercancel", pointerDone);
+  sheet.addEventListener("touchstart", function(e){
+    if (e.target.closest("#modalDrag")) return; /* pointer events above */
+    if (e.target.closest("input,select,textarea")) return;
+    var t = e.changedTouches[0];
+    if (sheetDragBegin(t.clientY, t.clientX, false, e.timeStamp)) sheetDrag.touchId = t.identifier;
+  }, { passive:true });
+  sheet.addEventListener("touchmove", function(e){
+    if (!sheetDrag || sheetDrag.touchId === undefined) return;
+    for (var i = 0; i < e.changedTouches.length; i++) {
+      var t = e.changedTouches[i];
+      if (t.identifier === sheetDrag.touchId && sheetDragMove(t.clientY, t.clientX, e.timeStamp))
+        e.preventDefault(); /* finger is pulling the sheet, not refreshing */
+    }
+  }, { passive:false });
+  function touchDone(e) {
+    if (!sheetDrag || sheetDrag.touchId === undefined) return;
+    for (var i = 0; i < e.changedTouches.length; i++)
+      if (e.changedTouches[i].identifier === sheetDrag.touchId)
+        sheetDragEnd(e.type === "touchcancel", e.timeStamp);
+  }
+  sheet.addEventListener("touchend", touchDone);
+  sheet.addEventListener("touchcancel", touchDone);
+})();
 
 /* ---------- add screen ---------- */
 var add = { type:"expense", amount:"0", category:null, account:"Airtel Money",
