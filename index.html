@@ -523,7 +523,7 @@ function defaultSettings() {
     lab:{ swipeHints:true, dayImages:true, sparkle:true, idealLines:true } };
 }
 function defaultState() {
-  return { txs:[], banks:[], investments:[], debts:[], lent:[], recurring:[],
+  return { txs:[], banks:[], investments:[], debts:[], lent:[], recurring:[], cashAmount:0,
            categories:defaultCategories(), settings:defaultSettings() };
 }
 function normaliseState(parsed) {
@@ -539,6 +539,7 @@ function normaliseState(parsed) {
   if (s.settings.carryOver === undefined) s.settings.carryOver = true;
   if (!Array.isArray(s.categories) || !s.categories.length) s.categories = defaultCategories();
   ["txs","banks","investments","debts","lent","recurring"].forEach(function(k){ if (!Array.isArray(s[k])) s[k] = []; });
+  s.cashAmount = isFinite(+s.cashAmount) ? +s.cashAmount : 0;
   return s;
 }
 var state = defaultState(), storageOK = true;
@@ -1017,20 +1018,71 @@ function renderAnalysis() {
 
 /* ---------- accounts ---------- */
 function sumArr(arr, fn) { return arr.reduce(function(s,x){ return s + (fn ? fn(x) : (+x.amount || 0)); }, 0); }
-function acctIcon(name) {
-  return name === "Airtel Money" ? "📱" : name === "Cash" ? "💵" : name === "Card" ? "💳" : name === "Main Account" ? "🏠" : "🏦";
+/* Cash in hand: the amount she sets in Edit accounts, plus any
+   income / spending / transfers recorded against Cash */
+function cashBalance() { return (+state.cashAmount || 0) + accountBalance("Cash"); }
+function txAccountNet(name) {
+  var bal = 0;
+  state.txs.forEach(function(t){
+    var amt = +t.amount || 0;
+    if (t.type === "income" && (t.payment || "Main Account") === name) bal += amt;
+    else if (t.type === "expense" && (t.payment || "Main Account") === name) bal -= amt;
+    else if (t.type === "transfer") {
+      if (t.toAccount === name) bal += amt;
+      if (t.fromAccount === name) bal -= amt;
+    }
+  });
+  return bal;
 }
-function acctBubbleHTML(name) {
-  var tones = { "Main Account":"lav", "Airtel Money":"pink", "Cash":"cash", "Card":"peach", "Bank":"bank" };
-  var subs = { "Main Account":"Current account", "Airtel Money":"Mobile money", "Cash":"Cash in hand", "Card":"Card", "Bank":"Bank" };
-  return '<div class="acct-bubble tone-' + (tones[name] || "lav") + '">' +
-    '<span class="acct-ic" aria-hidden="true">' + acctIcon(name) + '</span>' +
-    '<span class="grow"><span class="nm">' + esc(name) + '</span><span class="sub">' + esc(subs[name] || "Bank money") + '</span></span>' +
-    '<span class="vl">' + esc(fmt(accountBalance(name))) + '</span></div>';
+/* Her five bars, in her order — Bank (CRDB), Investment (UTT), Cash,
+   Debt I owe, Money I lent — built from what she has saved, so anything
+   she adds later in Edit accounts (a new bank, say) gets its own bubble. */
+function acctBubblesList() {
+  var list = [];
+  if (state.banks.length) {
+    var hasBankNamedBank = state.banks.some(function(b){ return b.name === "Bank"; });
+    state.banks.forEach(function(b, i){
+      list.push({ icon:"🏦", tone:"bank", name:"Bank", sub:b.name || "CRDB",
+        value:accountBalance(b.name) + (i === 0 && !hasBankNamedBank ? txAccountNet("Bank") : 0) });
+    });
+  } else {
+    list.push({ icon:"🏦", tone:"bank", name:"Bank", sub:"CRDB", value:txAccountNet("Bank") });
+  }
+  if (state.investments.length) {
+    state.investments.forEach(function(item){
+      list.push({ icon:"📈", tone:"pink", name:"Investment", sub:item.name || "UTT", value:+item.value || 0 });
+    });
+  } else {
+    list.push({ icon:"📈", tone:"pink", name:"Investment", sub:"UTT", value:0 });
+  }
+  list.push({ icon:"💵", tone:"cash", name:"Cash", sub:"Cash in hand", value:cashBalance() });
+  if (state.debts.length) {
+    state.debts.forEach(function(item){
+      list.push({ icon:"💳", tone:"peach", name:"Debt I owe", sub:item.name || "Debt", value:+item.amount || 0 });
+    });
+  } else {
+    list.push({ icon:"💳", tone:"peach", name:"Debt I owe", sub:"Nothing owed", value:0 });
+  }
+  var lentOut = state.lent.filter(function(item){ return !item.repaid; });
+  if (lentOut.length) {
+    lentOut.forEach(function(item){
+      list.push({ icon:"🤲", tone:"lav", name:"Money I lent", sub:item.name || "Lent out", value:+item.amount || 0 });
+    });
+  } else {
+    list.push({ icon:"🤲", tone:"lav", name:"Money I lent",
+      sub:state.lent.length ? "All settled ♡" : "Not lent out", value:0 });
+  }
+  return list;
+}
+function acctBubbleHTML(item) {
+  return '<div class="acct-bubble tone-' + item.tone + '">' +
+    '<span class="acct-ic" aria-hidden="true">' + item.icon + '</span>' +
+    '<span class="grow"><span class="nm">' + esc(item.name) + '</span><span class="sub">' + esc(item.sub) + '</span></span>' +
+    '<span class="vl">' + esc(fmt(item.value)) + '</span></div>';
 }
 function acctBubblesHTML(compact) {
   return '<div class="acct-bubbles' + (compact ? " compact" : "") + '" aria-label="Your accounts">' +
-    accountNames().map(acctBubbleHTML).join("") + '</div>';
+    acctBubblesList().map(acctBubbleHTML).join("") + '</div>';
 }
 function renderAccounts() {
   var sums = monthSums(viewYM);
@@ -1038,10 +1090,10 @@ function renderAccounts() {
   $("acctExp").textContent = fmtAfter(sums.exp);
   $("acctInc").textContent = "+" + fmtAfter(sums.inc);
   var carry = state.settings.carryOver !== false;
-  var bal = carry ? allTimeNet() + sumArr(state.banks, function(x){ return +x.balance || 0; })
+  var bal = carry ? allTimeNet() + sumArr(state.banks, function(x){ return +x.balance || 0; }) + (+state.cashAmount || 0)
                   : sums.inc - sums.exp;
   $("acctBalance").innerHTML = (bal < 0 ? "−" : "") + esc(numFmt(bal)) + ' <span class="cur">' + esc(sym()) + '</span>';
-  $("acctBalanceLabel").textContent = carry ? "Balance · carried over, plus bank money" : "Balance · this month only";
+  $("acctBalanceLabel").textContent = carry ? "Balance · carried over, plus bank money & cash" : "Balance · this month only";
   var strip = "";
   for (var i = 6; i >= 0; i--) {
     var ym = shiftYM(viewYM, -i + 0);
@@ -1187,7 +1239,7 @@ function accountPicker(title, current, onPick) {
   openModal(title, '<div class="list-pick">' + accountNames().map(function(n){
     return '<button type="button" data-pick-acct="' + esc(n) + '" class="' + (n === current ? "on" : "") + '">' +
       '<span aria-hidden="true">' + (n === "Airtel Money" ? "📱" : n === "Cash" ? "💵" : n === "Card" ? "💳" : n === "Main Account" ? "🏠" : "🏦") + '</span>' +
-      esc(n) + '<span class="muted" style="margin-left:auto;font-size:.9rem">' + esc(fmt(accountBalance(n))) + '</span></button>';
+      esc(n) + '<span class="muted" style="margin-left:auto;font-size:.9rem">' + esc(fmt(n === "Cash" ? cashBalance() : accountBalance(n))) + '</span></button>';
   }).join("") + '</div>');
   modalOnClose = null;
   $("modalBody").querySelectorAll("[data-pick-acct]").forEach(function(b){
@@ -1286,9 +1338,17 @@ function acctValue(kind, item) {
   return +item.amount || 0;
 }
 function openAccountsEditor() {
-  var html = '<h2 class="group-title">👛 Your accounts</h2>' + acctBubblesHTML(true) +
-    '<p class="small muted" style="font-weight:800;margin:12px 4px 0;line-height:1.55">Cash is here too ♡ To put money in Cash, tap + and choose Cash for income, or transfer to Cash.</p>';
-  Object.keys(ACCT_KINDS).forEach(function(kind){
+  var html = "";
+  ["banks", "investments", "cash", "debts", "lent"].forEach(function(kind){
+    if (kind === "cash") {
+      html += '<h2 class="group-title">💵 Cash</h2>' +
+        '<div class="acct-item"><div><div class="nm">Cash</div>' +
+        '<div class="tiny muted" style="font-weight:800">Cash in hand</div></div>' +
+        '<div class="vl">' + esc(fmt(cashBalance())) + '</div>' +
+        '<button class="pill-tag" type="button" data-edit-cash>Edit</button></div>' +
+        '<button class="edit-pill" type="button" data-add-cash style="margin-top:12px">+ Add</button>';
+      return;
+    }
     var meta = ACCT_KINDS[kind];
     html += '<h2 class="group-title">' + meta.icon + ' ' + meta.title + '</h2>';
     if (!state[kind].length) html += '<p class="small muted" style="font-weight:800">' + meta.empty + '</p>';
@@ -1302,6 +1362,12 @@ function openAccountsEditor() {
     html += '<button class="edit-pill" type="button" data-add-acct="' + kind + '" style="margin-top:12px">+ Add</button>';
   });
   openModal("Edit accounts", html);
+  $("modalBody").querySelectorAll("[data-edit-cash]").forEach(function(b){
+    b.addEventListener("click", function(){ openCashForm("edit"); });
+  });
+  $("modalBody").querySelectorAll("[data-add-cash]").forEach(function(b){
+    b.addEventListener("click", function(){ openCashForm("add"); });
+  });
   $("modalBody").querySelectorAll("[data-add-acct]").forEach(function(b){
     b.addEventListener("click", function(){ openAcctForm(b.getAttribute("data-add-acct"), null); });
   });
@@ -1318,6 +1384,23 @@ function openAccountsEditor() {
       state.lent = state.lent.map(function(x){ return x.id === id ? Object.assign({}, x, { repaid:!x.repaid }) : x; });
       save(); renderAccounts(); openAccountsEditor();
     });
+  });
+}
+function openCashForm(mode) {
+  var adding = mode === "add";
+  openModal(adding ? "Add to cash" : "Edit cash",
+    '<div class="field"><label for="cashAmt">' +
+    (adding ? "Amount to add" : "Cash in hand") + ' (' + esc(sym()) + ')</label>' +
+    '<input id="cashAmt" type="number" inputmode="numeric" min="0" value="' +
+    (adding ? "" : Math.max(0, Math.round(cashBalance()))) + '" placeholder="0" /></div>',
+    '<button class="ghost-pill" type="button" id="cashBack">Back</button>' +
+    '<button class="save-pill" type="button" id="cashSave">Save ♡</button>');
+  $("cashBack").addEventListener("click", openAccountsEditor);
+  $("cashSave").addEventListener("click", function(){
+    var amount = Math.max(0, Math.round(+$("cashAmt").value || 0));
+    if (adding) state.cashAmount = (+state.cashAmount || 0) + amount;
+    else state.cashAmount = amount - accountBalance("Cash");
+    save(); renderAll(); openAccountsEditor(); toast("Saved ♡");
   });
 }
 function openAcctForm(kind, item) {
@@ -1661,7 +1744,8 @@ function saveBackupToCloud() {
 function isJarBackup(p) {
   if (!p || typeof p !== "object" || Array.isArray(p)) return false;
   if (!Array.isArray(p.txs)) return false;
-  var known = ["banks","investments","debts","lent","recurring","categories","settings"];
+  var known = ["banks","investments","debts","lent","recurring","categories","settings","cashAmount"];
+  if (p.cashAmount !== undefined && !isFinite(+p.cashAmount)) return false;
   if (!known.some(function(k){ return p[k] !== undefined; })) return false;
   var arrays = ["banks","investments","debts","lent","recurring","categories"];
   for (var i = 0; i < arrays.length; i++) {
@@ -1829,8 +1913,8 @@ function answerQuestion(text) {
     return "Most went on " + top + ": " + fmt(byCat[top]) + " this month. No judgement, just so you can see it ♡";
   }
   if (/balance|how much.*(have|in my)/.test(lower)) {
-    return "Your balance is " + fmt(allTimeNet() + sumArr(state.banks, function(x){ return +x.balance || 0; })) +
-      " (all income minus spending, plus bank money). This month: " + fmt(sums.inc - sums.exp) + " net ♡";
+    return "Your balance is " + fmt(allTimeNet() + sumArr(state.banks, function(x){ return +x.balance || 0; }) + (+state.cashAmount || 0)) +
+      " (all income minus spending, plus bank money & cash). This month: " + fmt(sums.inc - sums.exp) + " net ♡";
   }
   if (/spend|spent/.test(lower)) {
     if (/week/.test(lower)) {
