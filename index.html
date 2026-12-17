@@ -63,7 +63,6 @@ input,select{font-family:inherit;color:var(--ink)}
 .talk-row{display:flex;gap:10px;margin-top:12px}
 .talk-input{flex:1;min-width:0;background:var(--row);border:2px solid transparent;border-radius:999px;padding:13px 18px;font-size:1rem;font-weight:700;outline:none}
 .talk-input:focus{border-color:var(--lav-deep)}
-.send-btn{height:52px;padding:0 20px;border-radius:999px;background:var(--yellow-pill);font-weight:900;flex:none}
 .jar-reply{margin-top:12px;background:var(--lav-soft);border-radius:20px;padding:12px 15px;font-weight:800;line-height:1.45}
 .jar-reply:empty{display:none}
 .section{padding:22px 18px 0}.section h2{margin:0 4px 12px;font-size:1.35rem;text-transform:uppercase}
@@ -206,8 +205,6 @@ body.on-add .wrap{padding-bottom:0}
 .add-amount .cur{font-size:1.9rem;font-weight:700}
 .add-hint{font-weight:800;color:var(--ink-soft)}
 .add-body{padding:20px 20px 0}
-.confirm-card{background:var(--lav-soft);border:2.5px dashed var(--lav-deep);border-radius:24px;padding:16px 18px;margin-bottom:16px;font-weight:800;line-height:1.5}
-.confirm-card h3{margin:0 0 4px;font-size:1.15rem}
 .pick-row{display:flex;align-items:center;gap:16px;width:100%;text-align:left;background:var(--row);border-radius:24px;padding:17px 18px;margin-bottom:14px}
 .pick-ic{font-size:1.9rem;flex:none;width:48px;text-align:center}
 .pick-lab{color:var(--ink-soft);font-weight:800}.pick-val{font-weight:900;font-size:1.12rem}
@@ -383,10 +380,8 @@ try {
       <div class="add-hint">Tap the amount for the number pad</div>
     </div>
     <div class="add-body">
-      <div class="confirm-card hidden" id="confirmCard"></div>
       <div class="talk-row" style="margin:0 0 16px">
-        <input class="talk-input" id="addTalkInput" type="text" autocomplete="off" placeholder="Or tell Jar: bus 1,500 Airtel Money…" aria-label="Tell Jar in a sentence" />
-        <button class="send-btn" type="button" id="addTalkSend">Fill in</button>
+        <input class="talk-input" id="addTalkInput" type="text" autocomplete="off" placeholder="Tell Jar: food 1,500…" aria-label="Tell Jar in a sentence, then tap Save" />
       </div>
       <div class="jar-reply" id="addReply" aria-live="polite" style="margin:0 0 16px"></div>
       <div class="numpad hidden" id="numpad" aria-label="Number pad"></div>
@@ -409,8 +404,8 @@ try {
       <label class="pick-lab" for="addDate" style="display:block;margin:2px 4px 7px">📅 Date</label>
       <input class="date-input" id="addDate" type="date" />
       <button class="pick-row" type="button" id="pickAccount">
-        <span class="pick-ic" aria-hidden="true">💳</span>
-        <span><span class="pick-lab">Account</span><br/><span class="pick-val" id="pickAccountVal">Main Account</span></span>
+        <span class="pick-ic" id="pickAccountIc" aria-hidden="true">💵</span>
+        <span><span class="pick-lab">Account</span><br/><span class="pick-val" id="pickAccountVal">Cash</span></span>
         <span class="pick-chev" aria-hidden="true">›</span>
       </button>
       <button class="delete-link hidden" type="button" id="addDelete">Delete this movement</button>
@@ -499,7 +494,7 @@ var PALETTE = [
 function defaultCategories() {
   return [
     { name:"Housing", color:"#e879f9", bg:"#fae8ff", emoji:"🏠" },
-    { name:"Groceries", color:"#a3e635", bg:"#ecfccb", emoji:"🥑" },
+    { name:"Food", color:"#a3e635", bg:"#ecfccb", emoji:"🥑" },
     { name:"Dining Out", color:"#fbbf24", bg:"#fef3c7", emoji:"🍜" },
     { name:"Transport", color:"#e879f9", bg:"#fae8ff", emoji:"🚗" },
     { name:"Utilities", color:"#fb923c", bg:"#ffedd5", emoji:"💡" },
@@ -512,12 +507,12 @@ function defaultCategories() {
 }
 var INCOME_CAT = { name:"Income", color:"#a3e635", bg:"#ecfccb", emoji:"💰" };
 var TRANSFER_CAT = { name:"Transfer", color:"#fb923c", bg:"#ffedd5", emoji:"⇄" };
-var PAYMENTS = ["Main Account", "Airtel Money", "Cash", "Card", "Bank"];
+var PAYMENTS = ["Cash", "Main Account", "Card", "Bank"];
 var SYMBOLS = { TZS:"TZS", KES:"KES", USD:"$", EUR:"€", GBP:"£" };
 var MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 var MONTHS_S = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 var GROUPS = [
-  { title:"Fixed costs", cats:["Housing","Groceries","Transport","Utilities","Health","Subscriptions"] },
+  { title:"Fixed costs", cats:["Housing","Food","Transport","Utilities","Health","Subscriptions"] },
   { title:"Leisure", cats:["Dining Out","Entertainment","Shopping"] },
   { title:"Savings & other", cats:["Other"] }
 ];
@@ -546,6 +541,27 @@ function normaliseState(parsed) {
   if (s.settings.carryOver === undefined) s.settings.carryOver = true;
   if (!Array.isArray(s.categories) || !s.categories.length) s.categories = defaultCategories();
   ["txs","banks","investments","debts","lent","recurring"].forEach(function(k){ if (!Array.isArray(s[k])) s[k] = []; });
+  /* Groceries is called Food now: rename it everywhere it was saved,
+     merging budgets if both names somehow exist. Old movements keep
+     their account history as-is; only future recurring entries move
+     off Airtel Money onto Cash, her main account. */
+  var hasFood = s.categories.some(function(c){ return c.name === "Food"; });
+  s.categories = s.categories.filter(function(c){
+    if (c.name === "Groceries" && hasFood) return false;
+    if (c.name === "Groceries") c.name = "Food";
+    return true;
+  });
+  s.txs.forEach(function(t){ if (t.category === "Groceries") t.category = "Food"; });
+  s.recurring.forEach(function(r){
+    if (r.category === "Groceries") r.category = "Food";
+    if (r.payment === "Airtel Money") r.payment = "Cash";
+    if (r.fromAccount === "Airtel Money") r.fromAccount = "Cash";
+    if (r.toAccount === "Airtel Money") r.toAccount = "Cash";
+  });
+  if (s.settings.catBudgets && s.settings.catBudgets.Groceries != null) {
+    s.settings.catBudgets.Food = (+s.settings.catBudgets.Food || 0) + (+s.settings.catBudgets.Groceries || 0);
+    delete s.settings.catBudgets.Groceries;
+  }
   s.cashAmount = isFinite(+s.cashAmount) ? +s.cashAmount : 0;
   return s;
 }
@@ -568,6 +584,7 @@ function numFmt(n) {
 function fmt(n) { var v = Number(n) || 0; return (v < 0 ? "−" : "") + sym() + " " + numFmt(v); }
 function fmtAfter(n) { var v = Number(n) || 0; return (v < 0 ? "−" : "") + numFmt(v) + " " + sym(); }
 function catOf(name) {
+  if (name === "Groceries") name = "Food";
   if (name === "Income") return INCOME_CAT;
   if (name === "Transfer") return TRANSFER_CAT;
   for (var i = 0; i < state.categories.length; i++) if (state.categories[i].name === name) return state.categories[i];
@@ -1307,8 +1324,8 @@ function sheetDragEnd(cancelled, now) {
 })();
 
 /* ---------- add screen ---------- */
-var add = { type:"expense", amount:"0", category:null, account:"Airtel Money",
-            fromAccount:"Main Account", toAccount:"Airtel Money",
+var add = { type:"expense", amount:"0", category:null, account:"Cash",
+            fromAccount:"Cash", toAccount:"Bank",
             editingId:null, padOpen:false };
 function prepareAdd(type, preset) {
   preset = preset || {};
@@ -1317,16 +1334,20 @@ function prepareAdd(type, preset) {
   add.category = preset.category || (state.categories[1] ? state.categories[1].name : "Other");
   if (!state.categories.some(function(c){ return c.name === add.category; }))
     add.category = state.categories[0] ? state.categories[0].name : "Other";
-  add.account = preset.account || preset.payment || "Airtel Money";
-  add.fromAccount = preset.fromAccount || "Main Account";
-  add.toAccount = preset.toAccount || "Airtel Money";
+  add.account = preset.account || preset.payment || "Cash";
+  add.fromAccount = preset.fromAccount || "Cash";
+  add.toAccount = preset.toAccount || "Bank";
+  if (!preset.id) { /* new entries never default to Airtel Money */
+    if (add.account === "Airtel Money") add.account = "Cash";
+    if (add.fromAccount === "Airtel Money") add.fromAccount = "Cash";
+    if (add.toAccount === "Airtel Money") add.toAccount = "Cash";
+  }
   add.editingId = preset.id || null;
   add.padOpen = false;
   $("addDesc").value = preset.desc || "";
   $("addDate").value = preset.date || todayStr();
   $("addTalkInput").value = "";
   $("addReply").textContent = "";
-  $("confirmCard").classList.add("hidden");
   $("numpad").classList.add("hidden");
   $("addDelete").classList.toggle("hidden", !add.editingId);
   renderAdd();
@@ -1369,6 +1390,7 @@ function renderAdd() {
   $("pickFromVal").textContent = add.fromAccount;
   $("pickToVal").textContent = add.toAccount;
   $("pickAccountVal").textContent = add.account;
+  $("pickAccountIc").textContent = add.account === "Cash" ? "💵" : add.account === "Card" ? "💳" : add.account === "Main Account" ? "🏠" : "🏦";
   $("addDesc").placeholder = add.type === "income" ? "What was it? e.g. Salary"
     : add.type === "transfer" ? "Note (optional) e.g. To savings" : "What was it? e.g. Lunch";
 }
@@ -1413,7 +1435,7 @@ $("pickCategory").addEventListener("click", function(){
 function accountPicker(title, current, onPick) {
   openModal(title, '<div class="list-pick">' + accountNames().map(function(n){
     return '<button type="button" data-pick-acct="' + esc(n) + '" class="' + (n === current ? "on" : "") + '">' +
-      '<span aria-hidden="true">' + (n === "Airtel Money" ? "📱" : n === "Cash" ? "💵" : n === "Card" ? "💳" : n === "Main Account" ? "🏠" : "🏦") + '</span>' +
+      '<span aria-hidden="true">' + (n === "Cash" ? "💵" : n === "Card" ? "💳" : n === "Main Account" ? "🏠" : "🏦") + '</span>' +
       esc(n) + '<span class="muted" style="margin-left:auto;font-size:.9rem">' + esc(fmt(n === "Cash" ? cashBalance() : accountBalance(n))) + '</span></button>';
   }).join("") + '</div>');
   modalOnClose = null;
@@ -1446,18 +1468,7 @@ function gentleConfirm(t) {
     : (budgetBase(ym) > 0 ? " Left this month: " + fmt(leftThisMonth(ym)) + "." : " Spent this month: " + fmt(monthSums(ym).exp) + ".");
   return "Saved, bestie ♡ " + t.desc + " · " + fmt(t.amount) + "." + extra + " No guilt, just noted ♡";
 }
-$("addSave").addEventListener("click", function(){
-  var amount = Math.round(+add.amount || 0);
-  var desc = $("addDesc").value.trim();
-  if (amount <= 0) { toast("Tap the big amount and add how much ♡"); $("numpad").classList.remove("hidden"); add.padOpen = true; return; }
-  if (add.type === "transfer" && add.fromAccount === add.toAccount) { toast("Pick two different accounts, lovely ♡"); return; }
-  if (!desc) desc = add.type === "income" ? "Income" : add.type === "transfer" ? "Transfer" : add.category;
-  var data = { type:add.type, desc:desc, amount:amount,
-    category: add.type === "income" ? "Income" : add.type === "transfer" ? "Transfer" : add.category,
-    payment: add.type === "transfer" ? add.fromAccount : add.account,
-    fromAccount: add.type === "transfer" ? add.fromAccount : undefined,
-    toAccount: add.type === "transfer" ? add.toAccount : undefined,
-    date: $("addDate").value || todayStr(), time: nowTime() };
+function commitAdd(data) {
   var savedTx;
   if (add.editingId) {
     state.txs = state.txs.map(function(t){ return t.id === add.editingId ? Object.assign({}, t, data) : t; });
@@ -1467,7 +1478,42 @@ $("addSave").addEventListener("click", function(){
   }
   save(); closeAdd(); prepareAdd("expense"); renderAll();
   toast(gentleConfirm(savedTx));
-});
+}
+function saveAdd() {
+  /* One tap only: if she told Jar in words ("food 1500", "food fifteen
+     hundred"), Save reads it and saves it straight away — Cash unless
+     she named another account. No Fill in, no check card. */
+  var talk = $("addTalkInput").value.trim();
+  if (talk) {
+    var answer = answerQuestion(talk);
+    if (answer) { $("addReply").textContent = answer; return; }
+    var p = parseSentence(talk);
+    if (!p.amount) {
+      $("addReply").textContent = "I didn't catch an amount there, lovely. Try “food 1,500” or “food fifteen hundred” 🎀";
+      return;
+    }
+    if (p.type === "transfer" && p.fromAccount === p.toAccount) { toast("Pick two different accounts, lovely ♡"); return; }
+    commitAdd({ type:p.type, desc:p.desc, amount:p.amount,
+      category: p.type === "income" ? "Income" : p.type === "transfer" ? "Transfer" : p.category,
+      payment: p.type === "transfer" ? p.fromAccount : (p.payment || "Cash"),
+      fromAccount: p.type === "transfer" ? p.fromAccount : undefined,
+      toAccount: p.type === "transfer" ? p.toAccount : undefined,
+      date: p.date, time: nowTime() });
+    return;
+  }
+  var amount = Math.round(+add.amount || 0);
+  var desc = $("addDesc").value.trim();
+  if (amount <= 0) { toast("Tap the big amount and add how much ♡"); $("numpad").classList.remove("hidden"); add.padOpen = true; return; }
+  if (add.type === "transfer" && add.fromAccount === add.toAccount) { toast("Pick two different accounts, lovely ♡"); return; }
+  if (!desc) desc = add.type === "income" ? "Income" : add.type === "transfer" ? "Transfer" : add.category;
+  commitAdd({ type:add.type, desc:desc, amount:amount,
+    category: add.type === "income" ? "Income" : add.type === "transfer" ? "Transfer" : add.category,
+    payment: add.type === "transfer" ? add.fromAccount : add.account,
+    fromAccount: add.type === "transfer" ? add.fromAccount : undefined,
+    toAccount: add.type === "transfer" ? add.toAccount : undefined,
+    date: $("addDate").value || todayStr(), time: nowTime() });
+}
+$("addSave").addEventListener("click", saveAdd);
 $("addDelete").addEventListener("click", function(){
   if (!add.editingId) return;
   var id = add.editingId; closeAdd(); prepareAdd("expense"); deleteTx(id);
@@ -1742,8 +1788,7 @@ function renderProfile() {
     setRow("☁️", true, "Save backup to cloud", "Pick Google Drive or another app", "cloud") +
     setRow("⬆️", true, "Import backup", "Bring a backup file back in", "import") +
     '<details class="set-row"><summary>ℹ️ Tutorial</summary><div class="detail-body">' +
-    'Tap the sparkly + button, then type a sentence inside Add: “I spent 5,000 on lunch”, “bus 1,500 Airtel Money”, “salary 100,000 bank”. ' +
-    'Jar fills the screen in and waits for you to check it before saving — she never saves on her own. ' +
+    'Tap the sparkly + button, then type a sentence inside Add — “food 1,500”, “I spent 5,000 on lunch”, “salary 100,000 bank” — and tap Save once. Jar saves it straight away, to Cash unless you name another account. ' +
     'Inside Add you can also ask: “how much is left this month?” or “what did I spend most on?” ' +
     'Swipe a movement left to delete it, tap it to edit. Budget shows what is available per category; Insights tells you if you are broke or not; Accounts shows your balance and movements.</div></details>' +
     '<details class="set-row"><summary>💬 Help &amp; support</summary><div class="detail-body">' +
@@ -1973,8 +2018,7 @@ $("importFile").addEventListener("change", function(e){
 /* ---------- talk to Jar: parser ---------- */
 var CAT_KEYWORDS = [
   ["Transport", ["bus","daladala","boda","taxi","uber","bolt","fuel","petrol","transport","fare","train","flight","parking"]],
-  ["Groceries", ["groceries","grocery","supermarket","market","vegetables","fruit","milk","bread","rice","food shopping","shoprite","sokoni"]],
-  ["Dining Out", ["lunch","dinner","breakfast","restaurant","cafe","coffee","tea","snack","chips","pizza","burger","food","eat","meal","juice","soda"]],
+  ["Food", ["groceries","grocery","supermarket","market","vegetables","fruit","milk","bread","rice","food shopping","shoprite","sokoni","lunch","dinner","breakfast","restaurant","cafe","coffee","tea","snack","chips","pizza","burger","food","eat","meal","juice","soda"]],
   ["Housing", ["rent","housing","house","room","hostel","landlord"]],
   ["Utilities", ["electricity","luku","water","internet","wifi","airtime","bundle","phone bill","utility","utilities","gas","token"]],
   ["Entertainment", ["movie","cinema","game","concert","party","going out","club","netflix","spotify","fun"]],
@@ -1985,6 +2029,7 @@ var CAT_KEYWORDS = [
 ];
 function findCategory(text) {
   var lower = " " + text.toLowerCase() + " ";
+  if (/\bf+o+d\b/.test(lower) && state.categories.some(function(c){ return c.name === "Food"; })) return "Food";
   for (var i = 0; i < state.categories.length; i++) {
     if (lower.indexOf(state.categories[i].name.toLowerCase()) >= 0) return state.categories[i].name;
   }
@@ -2000,7 +2045,7 @@ function findCategory(text) {
 }
 function findPayment(text) {
   var lower = text.toLowerCase();
-  if (lower.indexOf("airtel") >= 0) return "Airtel Money";
+  if (lower.indexOf("airtel") >= 0) return "Cash"; /* Airtel Money is gone; Cash is her main account */
   if (/\bcash\b/.test(lower)) return "Cash";
   if (/\bcard\b/.test(lower)) return "Card";
   for (var i = 0; i < state.banks.length; i++) {
@@ -2010,9 +2055,32 @@ function findPayment(text) {
   if (lower.indexOf("main account") >= 0) return "Main Account";
   return null;
 }
+var NUM_WORDS = { zero:0, one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9,
+  ten:10, eleven:11, twelve:12, thirteen:13, fourteen:14, fifteen:15, sixteen:16, seventeen:17,
+  eighteen:18, nineteen:19, twenty:20, thirty:30, forty:40, fifty:50, sixty:60, seventy:70, eighty:80, ninety:90 };
+function findWordAmount(text) {
+  var tokens = text.toLowerCase().replace(/-/g, " ").split(/[^a-z]+/).filter(Boolean);
+  for (var i = 0; i < tokens.length; i++) {
+    if (!(tokens[i] in NUM_WORDS) && tokens[i] !== "hundred") continue;
+    var total = 0, current = 0, seen = false;
+    for (var j = i; j < tokens.length; j++) {
+      var w = tokens[j];
+      if (w in NUM_WORDS) { current += NUM_WORDS[w]; seen = true; }
+      else if (w === "hundred") { current = (current || 1) * 100; seen = true; }
+      else if (w === "thousand" || w === "million") {
+        total += (current || 1) * (w === "thousand" ? 1000 : 1000000); current = 0; seen = true;
+      }
+      else if (w === "and" && seen && j + 1 < tokens.length &&
+               (tokens[j+1] in NUM_WORDS || tokens[j+1] === "hundred")) continue;
+      else break;
+    }
+    if (seen && total + current > 0) return total + current;
+  }
+  return null;
+}
 function findAmount(text) {
   var m = text.match(/(\d{1,3}(?:[,\s]\d{3})+|\d+(?:\.\d+)?)\s*(k|thousand|m|million)?\b/i);
-  if (!m) return null;
+  if (!m) return findWordAmount(text);
   var v = parseFloat(m[1].replace(/[,\s]/g, ""));
   if (isNaN(v)) return null;
   var suffix = (m[2] || "").toLowerCase();
@@ -2035,6 +2103,7 @@ function findDate(text) {
 function cleanDesc(text, category, type) {
   var s = " " + text + " ";
   s = s.replace(/(\d{1,3}(?:[,\s]\d{3})+|\d+(?:\.\d+)?)\s*(k|thousand|m|million)?\b/gi, " ");
+  s = s.replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million)\b/gi, " ");
   s = s.replace(/\b(i|me|my|spent|spend|paid|pay|bought|buy|got|received|receive|earned|income|expense|transfer|move|moved|sent|send|on|for|at|to|from|with|via|using|today|yesterday|tomorrow|airtel money|airtel|cash|card|bank|main account|tzs|tsh|shillings?|please|jar)\b/gi, " ");
   s = s.replace(/[^\p{L}\p{N}\s'’-]/gu, " ").replace(/\s+/g, " ").trim();
   if (!s) return type === "income" ? "Income" : type === "transfer" ? "Transfer" : (category || "Expense");
@@ -2049,13 +2118,13 @@ function parseSentence(text) {
   else if (/\bgot\b/.test(lower) && amount) type = "income";
   var category = type === "expense" ? (findCategory(text) || "Other") : null;
   var payment = findPayment(text);
-  var fromAccount = "Main Account", toAccount = "Airtel Money";
+  var fromAccount = "Cash", toAccount = "Bank";
   if (type === "transfer") {
     var toPart = lower.split(/\bto\b/).pop();
     var fromPart = lower.split(/\bfrom\b/).pop();
     toAccount = findPayment(toPart) || toAccount;
     if (lower.indexOf("from") >= 0) fromAccount = findPayment(fromPart) || fromAccount;
-    if (fromAccount === toAccount) fromAccount = toAccount === "Main Account" ? "Airtel Money" : "Main Account";
+    if (fromAccount === toAccount) fromAccount = toAccount === "Cash" ? "Bank" : "Cash";
   }
   return { type:type, amount:amount, category:category, payment:payment,
            fromAccount:fromAccount, toAccount:toAccount,
@@ -2111,32 +2180,8 @@ function answerQuestion(text) {
   }
   return "I can answer things like “how much is left this month?”, “what did I spend most on?” or “how much left for transport?” — or tell me a spend like “bus 1,500 cash” 🎀";
 }
-function handleTalk(text, fromAdd) {
-  text = (text || "").trim();
-  var replyEl = $("addReply");
-  if (!text) { replyEl.textContent = "Tell me like a friend ♡ e.g. “I spent 5,000 on lunch” or “how much is left this month?”"; return; }
-  var answer = answerQuestion(text);
-  if (answer) { replyEl.textContent = answer; return; }
-  var p = parseSentence(text);
-  if (!p.amount) {
-    replyEl.textContent = "I didn't catch an amount there, lovely. Try “lunch 5,000”, “bus 1,500 Airtel Money” or “salary 100,000 bank” 🎀";
-    return;
-  }
-  openAdd(p.type, { amount:p.amount, category:p.category || undefined, desc:p.desc,
-    payment:p.payment || "Airtel Money", fromAccount:p.fromAccount, toAccount:p.toAccount, date:p.date });
-  var summary = p.type === "transfer"
-    ? fmt(p.amount) + " · " + p.fromAccount + " → " + p.toAccount
-    : p.desc + " · " + (p.type === "income" ? "Income" : p.category) + " · " + fmt(p.amount) + " · " + (p.payment || "Airtel Money");
-  var card = $("confirmCard");
-  card.innerHTML = '<h3>Check this looks right ♡</h3><div>' + esc(summary) + ' · ' + esc(dateLabel(p.date)) + '</div>' +
-    '<div class="small muted" style="margin-top:6px">Nothing is saved yet. Tap Save below if it is right, or change anything first.</div>';
-  card.classList.remove("hidden");
-  $("addReply").textContent = "Got it, bestie 🎀 Have a quick check, then tap Save.";
-}
-
-/* ---------- tell Jar (typing) ---------- */
-$("addTalkSend").addEventListener("click", function(){ handleTalk($("addTalkInput").value, true); });
-$("addTalkInput").addEventListener("keydown", function(e){ if (e.key === "Enter") handleTalk($("addTalkInput").value, true); });
+/* ---------- tell Jar (typing): Enter saves, same as tapping Save ---------- */
+$("addTalkInput").addEventListener("keydown", function(e){ if (e.key === "Enter") saveAdd(); });
 
 /* ---------- gentle transitions ---------- */
 var reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
