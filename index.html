@@ -175,7 +175,7 @@ details.set-row .detail-body{margin-top:12px;font-weight:700;line-height:1.55;co
 .danger-pill{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;background:#fecdd3;color:#881337;border-radius:999px;padding:18px;font-weight:900;font-size:1.05rem;margin-top:6px}
 .add-screen{background:var(--card);min-height:100vh}
 body.on-add .wrap{padding-bottom:0}
-.add-inner{max-width:640px;margin:0 auto;padding-bottom:calc(130px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.add-inner{max-width:640px;margin:0 auto;padding-bottom:calc(184px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
 .add-top{padding:20px 22px 34px;border-radius:0 0 50% 50%/0 0 44px 44px;transition:background .25s ease;text-align:center;position:relative}
 .add-top.expense{background:var(--lav-soft)}.add-top.income{background:var(--yellow)}.add-top.transfer{background:var(--peach-soft)}
 .add-top .avatar{position:absolute;right:20px;top:18px;width:54px;height:54px}
@@ -202,8 +202,11 @@ body.on-add .wrap{padding-bottom:0}
 .numpad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:6px 0 16px}
 .numpad button{background:var(--row);border-radius:20px;padding:16px 0;font-family:"Baloo 2",sans-serif;font-size:1.5rem;font-weight:800}
 .numpad button:active{background:var(--lav)}
-.add-actions{padding:6px 0 2px}
+/* Save floats fixed just above the bottom nav (clearing the raised +),
+   always visible on Add; .hidden still wins, so she only shows there */
+.add-actions{position:fixed;left:0;right:0;bottom:calc(96px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:39;pointer-events:none}
 .add-actions-inner{display:flex;align-items:center;justify-content:center}
+.add-actions .save-pill{pointer-events:auto}
 .save-pill{flex:1;background:var(--yellow-pill);border-radius:999px;padding:22px;font-weight:900;font-size:1.2rem;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:var(--shadow-sm)}
 .add-actions .save-pill{flex:none;width:160px;max-width:70vw;height:48px;min-height:48px;padding:0 22px;font-size:1.05rem;white-space:nowrap}
 .delete-link{display:block;margin:4px auto 0;color:#e11d48;font-weight:900;padding:10px}
@@ -391,9 +394,6 @@ try {
         <span><span class="pick-lab">Account</span><br/><span class="pick-val" id="pickAccountVal">Main Account</span></span>
         <span class="pick-chev" aria-hidden="true">›</span>
       </button>
-      <div class="add-actions hidden" id="addActions"><div class="add-actions-inner">
-        <button class="save-pill" type="button" id="addSave">☁️✓ Save</button>
-      </div></div>
       <button class="delete-link hidden" type="button" id="addDelete">Delete this movement</button>
     </div>
   </div>
@@ -439,6 +439,12 @@ try {
   <div class="profile-body" id="profileBody"></div>
 </section>
 </div>
+
+<!-- Save lives outside the Add section so the page-slide transform
+     never drags her fixed pill along; shown only on Add -->
+<div class="add-actions hidden" id="addActions"><div class="add-actions-inner">
+  <button class="save-pill" type="button" id="addSave">☁️✓ Save</button>
+</div></div>
 
 <nav class="bottom-nav" aria-label="Main"><div class="bottom-nav-inner">
   <button class="nav-btn on" type="button" data-tab="home" aria-label="Home"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.2 3.5 10.6c-.4.35-.6.85-.6 1.4V20a1.8 1.8 0 0 0 1.8 1.8h4.4v-6.2h6v6.2h4.4A1.8 1.8 0 0 0 21.3 20v-8c0-.55-.2-1.05-.6-1.4L12.6 3.2a.9.9 0 0 0-.6 0Z"/></svg><span class="nav-lab">Home</span></button>
