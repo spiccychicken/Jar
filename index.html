@@ -27,7 +27,7 @@ body{margin:0;font-family:"Nunito",system-ui,sans-serif;background:var(--bg);col
 h1,h2,h3{font-family:"Baloo 2","Nunito",sans-serif}
 button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
 input,select{font-family:inherit;color:var(--ink)}
-.hidden{display:none!important}.wrap{max-width:640px;margin:0 auto;padding-bottom:118px}
+.hidden{display:none!important}.wrap{max-width:640px;margin:0 auto;padding-bottom:calc(130px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
 .muted{color:var(--ink-soft)}.small{font-size:.88rem}.tiny{font-size:.76rem}.grow{flex:1;min-width:0}.row{display:flex;align-items:center;gap:10px}
 .avatar{width:58px;height:58px;border-radius:20px;border:4px solid var(--yellow);box-shadow:var(--shadow-sm);background:var(--lav);flex:none;padding:0;overflow:hidden}
 .avatar img{width:100%;height:100%;object-fit:cover;object-position:center 28%;display:block}
@@ -146,8 +146,10 @@ input,select{font-family:inherit;color:var(--ink)}
 .acct-item .nm{font-weight:900}.acct-item .vl{margin-left:auto;font-family:"Baloo 2",sans-serif;font-weight:800;white-space:nowrap}
 .pill-tag{border-radius:999px;padding:5px 12px;font-weight:900;font-size:.78rem;background:var(--pink);white-space:nowrap}
 .pill-tag.done{background:#e7f0b8;color:#3f6212}
-.bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--card);box-shadow:0 -6px 26px rgba(216,180,254,.3);padding:10px 14px calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
-.bottom-nav-inner{max-width:640px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.bottom-nav{position:fixed;left:12px;right:12px;bottom:calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:40;max-width:660px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:999px;box-shadow:0 12px 34px rgba(88,60,120,.2),0 3px 10px rgba(88,60,120,.12);padding:8px}
+:root[data-theme="dark"] .bottom-nav{box-shadow:0 14px 36px rgba(0,0,0,.55),0 3px 12px rgba(0,0,0,.4)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .bottom-nav{box-shadow:0 14px 36px rgba(0,0,0,.55),0 3px 12px rgba(0,0,0,.4)}}
+.bottom-nav-inner{max-width:640px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:4px}
 .nav-btn{display:flex;align-items:center;gap:8px;border-radius:999px;padding:13px 14px;color:#a8a29e;font-weight:900}
 .nav-btn svg{width:27px;height:27px;flex:none}
 .nav-btn .nav-lab{display:none;text-transform:uppercase;font-size:.92rem}
@@ -208,8 +210,8 @@ body.on-add .wrap{padding-bottom:0}
 .recur-box .row{flex-wrap:wrap}
 .recur-box input[type=number]{width:74px;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:9px;font-weight:900;text-align:center}
 .recur-box select{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:9px;font-weight:900}
-.add-actions{position:fixed;left:0;right:0;bottom:calc(88px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:45;padding:8px 20px}
-body.on-add .toast{bottom:calc(188px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.add-actions{position:fixed;left:0;right:0;bottom:calc(112px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:45;padding:8px 20px}
+body.on-add .toast{bottom:calc(212px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
 .add-actions-inner{max-width:600px;margin:0 auto;display:flex;align-items:center;gap:16px}
 .repeat-btn{width:70px;height:70px;border-radius:50%;background:var(--card);box-shadow:var(--shadow-sm);font-size:1.6rem;flex:none;display:grid;place-items:center;border:2px solid var(--line)}
 .repeat-btn.on{background:var(--lav)}
@@ -238,7 +240,7 @@ body.on-add .toast{bottom:calc(188px + max(env(safe-area-inset-bottom,0px),var(-
 .bud-edit-row .nm{font-weight:900;flex:1;min-width:0}
 .bud-edit-row input{width:150px;background:var(--row);border:2px solid transparent;border-radius:16px;padding:12px 14px;font-weight:900;font-size:1rem;text-align:right;outline:none}
 .bud-edit-row input:focus{border-color:var(--lav-deep)}
-.toast{position:fixed;left:50%;transform:translate(-50%,90px);bottom:calc(104px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:90;background:#292524;color:#fff;border-radius:28px;padding:14px 22px;font-weight:900;display:flex;gap:16px;align-items:center;transition:transform .25s ease;max-width:92vw;text-align:center;box-shadow:var(--shadow)}
+.toast{position:fixed;left:50%;transform:translate(-50%,90px);bottom:calc(118px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:90;background:#292524;color:#fff;border-radius:28px;padding:14px 22px;font-weight:900;display:flex;gap:16px;align-items:center;transition:transform .25s ease;max-width:92vw;text-align:center;box-shadow:var(--shadow)}
 .toast{opacity:0;visibility:hidden;pointer-events:none}.toast.show{transform:translate(-50%,0);opacity:1;visibility:visible;pointer-events:auto}.toast button{color:#f9a8d4;font-weight:900}
 .reminder-banner{margin:16px 18px 0;background:var(--yellow);border-radius:22px;padding:14px 17px;display:flex;gap:10px;align-items:center;font-weight:800}
 
