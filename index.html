@@ -139,7 +139,6 @@ input,select{font-family:inherit;color:var(--ink)}
 .month-strip button.cur{color:var(--ink)}
 .acct-actions{display:flex;gap:14px;align-items:center}.acct-actions .edit-pill{flex:1}
 .swap-round{width:66px;height:66px;border-radius:50%;background:var(--lav);font-size:1.5rem;flex:none;display:grid;place-items:center}
-.net-card{background:var(--lav-soft);border-radius:24px;padding:16px 18px;margin-top:16px;font-weight:800;line-height:1.7}
 .acct-item{display:flex;align-items:center;gap:12px;background:var(--row);border-radius:20px;padding:13px 15px;margin-top:10px;width:100%;text-align:left}
 .acct-item .nm{font-weight:900}.acct-item .vl{margin-left:auto;font-family:"Baloo 2",sans-serif;font-weight:800;white-space:nowrap}
 /* each account her own long horizontal bubble, stacked with space */
@@ -440,7 +439,6 @@ try {
       <button class="swap-round" type="button" id="acctTransferBtn" aria-label="New transfer">⇄</button>
     </div>
     <div id="acctBubbles"></div>
-    <div id="acctNet"></div>
   </div>
 </section>
 
@@ -1054,14 +1052,6 @@ function renderAccounts() {
   /* strip shows the 7 months ending at the viewed month */
   $("acctStrip").innerHTML = strip;
   $("acctBubbles").innerHTML = acctBubblesHTML(false);
-  var tb = sumArr(state.banks, function(x){ return +x.balance || 0; });
-  var ti = sumArr(state.investments, function(x){ return +x.value || 0; });
-  var td = sumArr(state.debts);
-  var tl = sumArr(state.lent.filter(function(x){ return !x.repaid; }));
-  $("acctNet").innerHTML = '<div class="net-card">🏦 Bank money: <strong>' + esc(fmt(tb)) + '</strong><br/>' +
-    '📈 Investments: <strong>' + esc(fmt(ti)) + '</strong> · 💳 Debts I owe: <strong>' + esc(fmt(td)) + '</strong><br/>' +
-    '🤲 Lent out (not repaid): <strong>' + esc(fmt(tl)) + '</strong><br/>' +
-    'Net position: <strong>' + esc(fmt(tb + ti - td + tl + allTimeNet())) + '</strong></div>';
 }
 
 /* ---------- modal ---------- */
