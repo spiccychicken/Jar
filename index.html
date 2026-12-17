@@ -16,7 +16,7 @@
 <title>Jar</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet" crossorigin />
 <style>
 :root{--bg:#fdf2f8;--bg2:#f7e8fb;--lav:#e9d5ff;--lav-deep:#d8b4fe;--lav-soft:#f3e8ff;--pink:#fbcfe8;--pink-soft:#fdf2f8;--peach:#fed7aa;--peach-soft:#ffedd5;--yellow:#fef9c3;--yellow-pill:#f2f7c9;--yellow-deep:#eef3b8;--card:#fff;--row:#f5f5f4;--ink:#292524;--ink-soft:#78716c;--line:#f0e2ef;--accent-rose:#fda4af;--accent-pink:#f9a8d4;--accent-lav:#d8b4fe;--grad:linear-gradient(135deg,#fcd34d,var(--accent-rose) 55%,var(--accent-pink));--shadow:0 10px 30px rgba(216,180,254,.35);--shadow-sm:0 4px 16px rgba(216,180,254,.25)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#241a2e;--bg2:#2d2038;--lav:#4c3663;--lav-deep:#6d4c8f;--lav-soft:#382a49;--pink:#5b3550;--pink-soft:#33202f;--peach:#5c4030;--peach-soft:#3d2c22;--yellow:#4a4526;--yellow-pill:#565c2e;--yellow-deep:#4a5026;--card:#31253d;--row:#3a2d47;--ink:#faf5ff;--ink-soft:#cbb8dd;--line:#4a3a5c;--shadow:0 10px 30px rgba(0,0,0,.4);--shadow-sm:0 4px 16px rgba(0,0,0,.35)}}
@@ -52,7 +52,7 @@ input,select{font-family:inherit;color:var(--ink)}
 .home-hero h1{font-size:2rem;margin:2px 0 0;line-height:1.05}
 .hero-month{text-align:center;color:var(--ink-soft);font-weight:900;letter-spacing:.14em;text-transform:uppercase;margin-top:22px;font-size:.9rem}
 .hero-label{text-align:center;font-weight:800;color:var(--ink-soft);margin-top:4px}
-.hero-amount{text-align:center;font-family:"Baloo 2",sans-serif;font-size:3.3rem;font-weight:800;line-height:1.05;margin:2px 0 6px;word-break:break-word}
+.hero-amount{text-align:center;font-family:"Baloo 2","Nunito",system-ui,sans-serif;font-size:3.3rem;font-weight:800;line-height:1.05;margin:2px 0 6px;word-break:break-word}
 .hero-amount .cur{font-size:1.6rem;font-weight:700}
 .totals{display:flex;justify-content:center;gap:24px;flex-wrap:wrap;margin-top:8px}
 .total-chip{display:flex;align-items:center;gap:9px;font-weight:900}
@@ -72,22 +72,22 @@ input,select{font-family:inherit;color:var(--ink)}
 .cat-circle{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-size:1.55rem;flex:none}
 .mv .desc{font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mv .meta{color:var(--ink-soft);font-weight:700;font-size:.83rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mv .amt{font-family:"Baloo 2",sans-serif;font-weight:800;font-size:1.08rem;white-space:nowrap}
+.mv .amt{font-family:"Baloo 2","Nunito",system-ui,sans-serif;font-weight:800;font-size:1.08rem;white-space:nowrap}
 .mv .amt.inc{color:#65a30d}.mv .amt.tr{color:#c084fc}
 .day-label{font-weight:900;color:var(--ink-soft);margin:16px 4px 8px;font-size:.9rem;text-transform:uppercase;letter-spacing:.06em}
 .empty{text-align:center;padding:30px 18px;color:var(--ink-soft);font-weight:800}
 .empty-mark{width:104px;height:104px;border-radius:50%;background:linear-gradient(135deg,var(--pink),var(--lav));border:4px solid var(--card);box-shadow:var(--shadow-sm);margin:0 auto 12px;display:grid;place-items:center;font-size:2.6rem}
-.empty .big{font-family:"Baloo 2",sans-serif;font-size:1.3rem;color:var(--ink);text-transform:uppercase}
+.empty .big{font-family:"Baloo 2","Nunito",system-ui,sans-serif;font-size:1.3rem;color:var(--ink);text-transform:uppercase}
 .carousel{text-align:center;padding:6px 18px 0}
-.carousel .year{font-family:"Baloo 2",sans-serif;font-size:1.7rem;font-weight:700}
+.carousel .year{font-family:"Baloo 2","Nunito",system-ui,sans-serif;font-size:1.7rem;font-weight:700}
 .carousel .months{display:flex;justify-content:center;align-items:baseline;gap:34px}
-.carousel .months button{font-family:"Baloo 2",sans-serif;font-size:1.5rem;font-weight:700;color:var(--ink-soft);opacity:.45;text-transform:uppercase;padding:4px 2px}
+.carousel .months button{font-family:"Baloo 2","Nunito",system-ui,sans-serif;font-size:1.5rem;font-weight:700;color:var(--ink-soft);opacity:.45;text-transform:uppercase;padding:4px 2px}
 .carousel .months button.cur{color:var(--ink);opacity:1;font-size:1.85rem}
 .donut-zone{position:relative;width:min(320px,82vw);margin:14px auto 4px;aspect-ratio:1}
 .donut-zone svg{width:100%;height:100%;transform:rotate(-90deg)}
 .donut-centre{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20%}
 .donut-centre .lab{font-weight:800;color:var(--ink-soft)}
-.donut-centre .val{font-family:"Baloo 2",sans-serif;font-size:1.7rem;font-weight:800;line-height:1.1;word-break:break-word}
+.donut-centre .val{font-family:"Baloo 2","Nunito",system-ui,sans-serif;font-size:1.7rem;font-weight:800;line-height:1.1;word-break:break-word}
 .donut-tag{position:absolute;transform:translate(-50%,-50%);text-align:center;font-weight:900;font-size:.78rem;line-height:1.25;pointer-events:none;text-shadow:0 1px 0 var(--bg)}
 .dots{display:flex;justify-content:center;gap:9px;padding:10px 0 12px}
 .dots button{width:13px;height:13px;border-radius:50%;background:#d6d3d1;padding:0}
@@ -98,15 +98,15 @@ input,select{font-family:inherit;color:var(--ink)}
 .sheet{background:var(--card);border-radius:36px 36px 0 0;box-shadow:0 -8px 30px rgba(216,180,254,.28);margin-top:8px;padding:10px 20px 26px;min-height:320px}
 .sheet-handle{width:84px;height:7px;border-radius:99px;background:var(--ink);margin:6px auto 16px;opacity:.85}
 .edit-pill{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;background:var(--yellow-pill);border-radius:999px;padding:17px;font-weight:900;font-size:1.08rem}
-.group-title{font-family:"Baloo 2",sans-serif;font-size:1.35rem;font-weight:800;margin:24px 0 6px}
+.group-title{font-family:"Baloo 2","Nunito",system-ui,sans-serif;font-size:1.35rem;font-weight:800;margin:24px 0 6px}
 .bud-row{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:10px 0}
 .bud-row .cat-circle{width:72px;height:72px;font-size:2rem}
 .bud-main{flex:1;min-width:0}
 .bud-top{display:flex;align-items:baseline;gap:10px}
-.bud-name{font-family:"Baloo 2",sans-serif;font-size:1.35rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bud-name{font-family:"Baloo 2","Nunito",system-ui,sans-serif;font-size:1.35rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bud-avail-lab{margin-left:auto;color:var(--ink-soft);font-weight:800;font-size:.85rem;white-space:nowrap}
 .bud-sub{display:flex;align-items:baseline;gap:10px;color:var(--ink-soft);font-weight:700;font-size:.88rem}
-.bud-avail{margin-left:auto;font-family:"Baloo 2",sans-serif;font-size:1.5rem;font-weight:800;white-space:nowrap}
+.bud-avail{margin-left:auto;font-family:"Baloo 2","Nunito",system-ui,sans-serif;font-size:1.5rem;font-weight:800;white-space:nowrap}
 .bud-avail .cur{font-size:.95rem;font-weight:700}
 .bud-bar{height:8px;border-radius:99px;background:#e7e5e4;margin-top:7px;overflow:hidden}
 .bud-bar i{display:block;height:100%;border-radius:99px;background:#a8a29e}
@@ -124,7 +124,7 @@ input,select{font-family:inherit;color:var(--ink)}
 .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .stat{background:var(--row);border-radius:22px;padding:15px 16px;min-width:0}
 .stat .lab{color:var(--ink-soft);font-weight:900;font-size:.8rem}
-.stat .val{font-family:"Baloo 2",sans-serif;font-size:1.38rem;font-weight:800;line-height:1.15;margin-top:3px;word-break:break-word}
+.stat .val{font-family:"Baloo 2","Nunito",system-ui,sans-serif;font-size:1.38rem;font-weight:800;line-height:1.15;margin-top:3px;word-break:break-word}
 .stat .sub{color:var(--ink-soft);font-weight:800;font-size:.85rem;line-height:1.4;margin-top:3px}
 .leak-line,.suggest-line{margin-top:14px;border-radius:22px;padding:16px 18px;font-weight:800;line-height:1.55}
 .leak-line{background:var(--pink-soft)}.suggest-line{background:var(--lav-soft)}
@@ -139,7 +139,7 @@ input,select{font-family:inherit;color:var(--ink)}
 .acct-actions{display:flex;gap:14px;align-items:center}.acct-actions .edit-pill{flex:1}
 .swap-round{width:66px;height:66px;border-radius:50%;background:var(--lav);font-size:1.5rem;flex:none;display:grid;place-items:center}
 .acct-item{display:flex;align-items:center;gap:12px;background:var(--row);border-radius:20px;padding:13px 15px;margin-top:10px;width:100%;text-align:left}
-.acct-item .nm{font-weight:900}.acct-item .vl{margin-left:auto;font-family:"Baloo 2",sans-serif;font-weight:800;white-space:nowrap}
+.acct-item .nm{font-weight:900}.acct-item .vl{margin-left:auto;font-family:"Baloo 2","Nunito",system-ui,sans-serif;font-weight:800;white-space:nowrap}
 /* each account her own long horizontal bubble, stacked with space */
 .acct-bubbles{display:flex;flex-direction:column;gap:12px;margin-top:16px}
 .acct-bubble{display:flex;align-items:center;gap:14px;width:100%;min-height:80px;border-radius:34px;padding:13px 20px 13px 13px;box-shadow:var(--shadow-sm)}
@@ -149,9 +149,9 @@ input,select{font-family:inherit;color:var(--ink)}
 .acct-bubble.tone-peach{background:var(--peach-soft)}
 .acct-bubble.tone-bank{background:var(--lav)}
 .acct-bubble .acct-ic{width:54px;height:54px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:1.5rem;flex:none}
-.acct-bubble .nm{font-family:"Baloo 2",sans-serif;font-weight:800;font-size:1.18rem;line-height:1.15;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acct-bubble .nm{font-family:"Baloo 2","Nunito",system-ui,sans-serif;font-weight:800;font-size:1.18rem;line-height:1.15;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .acct-bubble .sub{color:var(--ink-soft);font-weight:800;font-size:.84rem}
-.acct-bubble .vl{margin-left:auto;font-family:"Baloo 2",sans-serif;font-weight:800;font-size:1.22rem;white-space:nowrap}
+.acct-bubble .vl{margin-left:auto;font-family:"Baloo 2","Nunito",system-ui,sans-serif;font-weight:800;font-size:1.22rem;white-space:nowrap}
 .acct-bubble{position:relative;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .acct-bubble:focus-visible{outline:3px solid var(--lav-deep);outline-offset:2px}
 .acct-bubbles.dragging .acct-bubble{transition:transform .18s ease}
@@ -178,7 +178,7 @@ input,select{font-family:inherit;color:var(--ink)}
 .profile-hero{background:var(--lav);border-radius:0 0 44px 44px;padding:20px 22px 30px;text-align:center;position:relative}
 .profile-hero .back-btn{position:absolute;left:20px;top:20px;width:56px;height:56px;border-radius:50%;background:#292524;color:#fff;font-size:1.5rem;display:grid;place-items:center}
 .profile-hero .avatar{margin:34px auto 0}
-.profile-name{font-family:"Baloo 2",sans-serif;font-size:2rem;font-weight:800;margin-top:12px}
+.profile-name{font-family:"Baloo 2","Nunito",system-ui,sans-serif;font-size:2rem;font-weight:800;margin-top:12px}
 .profile-body{padding:20px 18px 0}
 .set-row{display:flex;align-items:center;gap:16px;width:100%;text-align:left;background:var(--row);border-radius:24px;padding:18px;margin-bottom:14px}
 .set-ic{width:52px;height:52px;border-radius:50%;background:#292524;color:#fff;display:grid;place-items:center;font-size:1.2rem;flex:none;font-weight:900}
@@ -199,14 +199,14 @@ body.on-add .wrap{padding-bottom:0}
 .add-top{padding:20px 22px 34px;border-radius:0 0 50% 50%/0 0 44px 44px;transition:background .25s ease;text-align:center;position:relative}
 .add-top.expense{background:var(--lav-soft)}.add-top.income{background:var(--yellow)}.add-top.transfer{background:var(--peach-soft)}
 .add-top .avatar{position:absolute;right:20px;top:18px;width:54px;height:54px}
-.add-title{font-family:"Baloo 2",sans-serif;font-size:1.65rem;font-weight:800;text-transform:uppercase;margin:64px 0 18px}
+.add-title{font-family:"Baloo 2","Nunito",system-ui,sans-serif;font-size:1.65rem;font-weight:800;text-transform:uppercase;margin:64px 0 18px}
 .type-toggle{display:flex;border:2.5px solid #d6d3d1;border-radius:999px;padding:6px;max-width:520px;margin:0 auto;background:rgba(255,255,255,.35)}
 .type-toggle button{flex:1;border-radius:999px;padding:12px 4px;font-size:1.5rem;display:grid;place-items:center}
 .type-toggle button small{font-size:.72rem;font-weight:900;text-transform:uppercase}
 .type-toggle button.on-income{background:var(--yellow-deep)}
 .type-toggle button.on-expense{background:var(--lav)}
 .type-toggle button.on-transfer{background:var(--peach)}
-.add-amount{font-family:"Baloo 2",sans-serif;font-size:3.5rem;font-weight:800;margin:22px 0 2px;line-height:1.05;word-break:break-word;width:100%}
+.add-amount{font-family:"Baloo 2","Nunito",system-ui,sans-serif;font-size:3.5rem;font-weight:800;margin:22px 0 2px;line-height:1.05;word-break:break-word;width:100%}
 .add-amount .cur{font-size:1.9rem;font-weight:700}
 .add-hint{font-weight:800;color:var(--ink-soft)}
 .add-body{padding:20px 20px 0}
@@ -217,7 +217,7 @@ body.on-add .wrap{padding-bottom:0}
 .desc-input,.date-input{width:100%;background:var(--row);border:2px solid transparent;border-radius:24px;padding:16px 18px;font-size:1.05rem;font-weight:800;outline:none;margin-bottom:14px}
 .desc-input:focus,.date-input:focus{border-color:var(--lav-deep)}
 .numpad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:6px 0 16px}
-.numpad button{background:var(--row);border-radius:20px;padding:16px 0;font-family:"Baloo 2",sans-serif;font-size:1.5rem;font-weight:800}
+.numpad button{background:var(--row);border-radius:20px;padding:16px 0;font-family:"Baloo 2","Nunito",system-ui,sans-serif;font-size:1.5rem;font-weight:800}
 .numpad button:active{background:var(--lav)}
 /* Save floats fixed just above the bottom nav (clearing the raised +),
    always visible on Add; .hidden still wins, so she only shows there */
@@ -230,7 +230,7 @@ body.on-add .wrap{padding-bottom:0}
 .modal-back{position:fixed;inset:0;background:rgba(41,37,36,.45);z-index:80;display:none;align-items:flex-end;justify-content:center}
 .modal-back.open{display:flex}
 .modal{background:var(--card);border-radius:36px 36px 0 0;width:100%;max-width:640px;max-height:88vh;overflow-y:auto;overscroll-behavior:contain;padding:0 22px calc(26px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
-.modal h3{font-family:"Baloo 2",sans-serif;font-size:1.45rem;margin:4px 0 0;text-align:center;text-transform:uppercase}
+.modal h3{font-family:"Baloo 2","Nunito",system-ui,sans-serif;font-size:1.45rem;margin:4px 0 0;text-align:center;text-transform:uppercase}
 /* sticky grab zone: swipe the handle/title down to close the sheet */
 .modal-drag{position:sticky;top:0;z-index:3;background:var(--card);margin:0 -22px;padding:12px 22px 14px;border-radius:36px 36px 0 0;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
 .modal-drag:active{cursor:grabbing}
@@ -2671,6 +2671,28 @@ prepareAdd("expense"); /* so swiping into Add shows a ready form */
 processRecurring();
 renderAll();
 setTimeout(function(){ if (currentTab === "home") animatePage("home"); }, reduceMotion ? 0 : 1050);
+</script>
+<script>
+/* Offline: on GitHub Pages, register the service worker (repo-root
+   sw.js, scope /Jar/) so Jar opens and works with no network after
+   one online open. Anywhere else (Muse preview, a file copy) this
+   quietly does nothing. Her data lives in localStorage and is never
+   touched by the worker or its caches. */
+(function(){
+  try {
+    if (!("serviceWorker" in navigator)) return;
+    if (location.protocol !== "https:") return;
+    if (!/\.github\.io$/.test(location.hostname)) return;
+    if (location.pathname.indexOf("/Jar/") !== 0) return;
+    var register = function(){
+      navigator.serviceWorker.register("/Jar/sw.js", { scope: "/Jar/" })
+        .then(function(reg){ if (reg && reg.update) reg.update().catch(function(){}); })
+        .catch(function(){});
+    };
+    if (document.readyState === "complete") register();
+    else window.addEventListener("load", register);
+  } catch (e) {}
+})();
 </script>
 </body>
 </html>
