@@ -152,6 +152,11 @@ input,select{font-family:inherit;color:var(--ink)}
 .acct-bubble .nm{font-family:"Baloo 2",sans-serif;font-weight:800;font-size:1.18rem;line-height:1.15;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .acct-bubble .sub{color:var(--ink-soft);font-weight:800;font-size:.84rem}
 .acct-bubble .vl{margin-left:auto;font-family:"Baloo 2",sans-serif;font-weight:800;font-size:1.22rem;white-space:nowrap}
+.acct-bubble{position:relative;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.acct-bubble:focus-visible{outline:3px solid var(--lav-deep);outline-offset:2px}
+.acct-bubbles.dragging .acct-bubble{transition:transform .18s ease}
+.acct-bubble.drag-lift{transition:none;z-index:5;cursor:grabbing;box-shadow:0 18px 34px rgba(88,60,120,.28),0 4px 10px rgba(88,60,120,.18)}
+.acct-hint{text-align:center;color:var(--ink-soft);font-weight:800;font-size:.85rem;margin:14px 0 2px}
 .acct-bubbles.compact .acct-bubble{min-height:66px;border-radius:30px}
 .acct-bubbles.compact .acct-ic{width:46px;height:46px;font-size:1.3rem}
 @media (max-width:420px){.acct-bubble{gap:11px;padding-right:16px}.acct-bubble .acct-ic{width:48px;height:48px;font-size:1.35rem}.acct-bubble .nm{font-size:1.05rem}.acct-bubble .vl{font-size:1.05rem}}
@@ -525,7 +530,7 @@ function defaultSettings() {
     lab:{ swipeHints:true, dayImages:true, sparkle:true, idealLines:true } };
 }
 function defaultState() {
-  return { txs:[], banks:[], investments:[], debts:[], lent:[], recurring:[], cashAmount:0,
+  return { txs:[], banks:[], investments:[], debts:[], lent:[], recurring:[], cashAmount:0, acctOrder:[], acctAutoV1:true, acctBaseNet:{ investment:0, debt:0, lent:0 },
            categories:defaultCategories(), settings:defaultSettings() };
 }
 function normaliseState(parsed) {
@@ -563,6 +568,48 @@ function normaliseState(parsed) {
     delete s.settings.catBudgets.Groceries;
   }
   s.cashAmount = isFinite(+s.cashAmount) ? +s.cashAmount : 0;
+  /* her chosen order for the account bars; anything not listed yet
+     (a new bank account, say) simply joins at the end */
+  s.acctOrder = Array.isArray(s.acctOrder)
+    ? s.acctOrder.filter(function(k){ return typeof k === "string" && k; }) : [];
+  /* Investment, Debt I owe and Money I lent used to be manual-only, so
+     any old movement against them is already inside the amount she
+     set. One time only, fold that old movement total into the base
+     amount: her bars stay exactly as they were (120,000 / 120,000 / 0)
+     and only movements from now on move them. Cash and Bank already
+     counted their movements, so their bases are left untouched. */
+  /* only saved data from before this change migrates; a fresh Jar
+     starts already migrated, so her first movements count at once */
+  if (!parsed || !parsed.acctAutoV1) {
+    s.investments.forEach(function(item, i){
+      var net = txAccountNet(item.name, s.txs) +
+        (i === 0 && item.name !== "Investment" ? txAccountNet("Investment", s.txs) : 0);
+      item.value = (+item.value || 0) - net;
+    });
+    s.debts.forEach(function(item, i){
+      var net = debtTxNet(item.name, s.txs) +
+        (i === 0 && item.name !== "Debt I owe" ? debtTxNet("Debt I owe", s.txs) : 0);
+      item.amount = (+item.amount || 0) - net;
+    });
+    var firstLent = s.lent.findIndex(function(x){ return !x.repaid; });
+    s.lent.forEach(function(item, i){
+      var net = lentTxNet(item.name, s.txs) +
+        (i === firstLent && item.name !== "Money I lent" ? lentTxNet("Money I lent", s.txs) : 0);
+      item.amount = (+item.amount || 0) - net;
+    });
+    /* same idea for a bar with nothing in it yet: old generic
+       movements are the starting point, not a surprise balance */
+    s.acctBaseNet = {
+      investment: s.investments.length ? 0 : txAccountNet("Investment", s.txs),
+      debt: s.debts.length ? 0 : debtTxNet("Debt I owe", s.txs),
+      lent: firstLent >= 0 ? 0 : lentTxNet("Money I lent", s.txs)
+    };
+    s.acctAutoV1 = true;
+  }
+  if (!s.acctBaseNet || typeof s.acctBaseNet !== "object") s.acctBaseNet = {};
+  ["investment", "debt", "lent"].forEach(function(k){
+    s.acctBaseNet[k] = isFinite(+s.acctBaseNet[k]) ? +s.acctBaseNet[k] : 0;
+  });
   return s;
 }
 var state = defaultState(), storageOK = true;
@@ -676,10 +723,32 @@ function allTimeNet() {
   });
   return net;
 }
-function accountNames() {
-  var names = PAYMENTS.slice();
-  state.banks.forEach(function(b){ if (b.name && names.indexOf(b.name) < 0) names.push(b.name); });
-  return names;
+/* her actual accounts for the picker: Cash first (her main account),
+   then each bar she has — Bank/Crdb, Investment/Utt amis, Debt I owe,
+   Money I lent — by name, so salary can land straight in the right bar */
+function accountOptions() {
+  var opts = [{ name:"Cash", label:"Cash", icon:"💵" }];
+  function add(kind, generic, icon) {
+    var items = state[kind].filter(function(x){ return kind !== "lent" || !x.repaid; });
+    if (!items.length) { opts.push({ name:generic, label:generic, icon:icon }); return; }
+    items.forEach(function(item){
+      opts.push({ name:item.name, label:generic + " · " + item.name, icon:icon });
+    });
+  }
+  add("banks", "Bank", "🏦");
+  add("investments", "Investment", "📈");
+  add("debts", "Debt I owe", "💳");
+  add("lent", "Money I lent", "🤲");
+  return opts;
+}
+function accountIcon(name) {
+  if (name === "Cash") return "💵";
+  if (name === "Card") return "💳";
+  if (name === "Main Account") return "🏠";
+  if (name === "Investment" || state.investments.some(function(x){ return x.name === name; })) return "📈";
+  if (name === "Debt I owe" || state.debts.some(function(x){ return x.name === name; })) return "💳";
+  if (name === "Money I lent" || state.lent.some(function(x){ return x.name === name; })) return "🤲";
+  return "🏦";
 }
 function accountBalance(name) {
   var bal = 0;
@@ -1042,12 +1111,16 @@ function renderAnalysis() {
 
 /* ---------- accounts ---------- */
 function sumArr(arr, fn) { return arr.reduce(function(s,x){ return s + (fn ? fn(x) : (+x.amount || 0)); }, 0); }
-/* Cash in hand: the amount she sets in Edit accounts, plus any
-   income / spending / transfers recorded against Cash */
-function cashBalance() { return (+state.cashAmount || 0) + accountBalance("Cash"); }
-function txAccountNet(name) {
+/* Cash in hand: the base amount she sets in Edit accounts, plus every
+   movement recorded against Cash — spending from Cash lowers her bar
+   straight away (food 1,500 from Cash: 10,000 → 8,500), income into
+   Cash raises it, and deleting or editing a movement puts it right,
+   with no manual fixing. Her saved base already reflects everything
+   up to now, so no old movement is ever deducted twice. */
+function cashBalance() { return (+state.cashAmount || 0) + txAccountNet("Cash"); }
+function txAccountNet(name, txs) {
   var bal = 0;
-  state.txs.forEach(function(t){
+  (txs || state.txs).forEach(function(t){
     var amt = +t.amount || 0;
     if (t.type === "income" && (t.payment || "Main Account") === name) bal += amt;
     else if (t.type === "expense" && (t.payment || "Main Account") === name) bal -= amt;
@@ -1058,6 +1131,56 @@ function txAccountNet(name) {
   });
   return bal;
 }
+/* Debt I owe moves the other way round: borrowing (income, or a
+   transfer out of Debt into Cash) makes it bigger; paying it
+   (an expense against it, or a transfer into it) makes it smaller */
+function debtTxNet(name, txs) {
+  var bal = 0;
+  (txs || state.txs).forEach(function(t){
+    var amt = +t.amount || 0;
+    if (t.type === "income" && (t.payment || "Main Account") === name) bal += amt;
+    else if (t.type === "expense" && (t.payment || "Main Account") === name) bal -= amt;
+    else if (t.type === "transfer") {
+      if (t.toAccount === name) bal -= amt;
+      if (t.fromAccount === name) bal += amt;
+    }
+  });
+  return bal;
+}
+/* Money I lent: lending (an expense against it, or a transfer into
+   it) makes it bigger; being repaid (income against it, or a
+   transfer back out of it) makes it smaller */
+function lentTxNet(name, txs) {
+  var bal = 0;
+  (txs || state.txs).forEach(function(t){
+    var amt = +t.amount || 0;
+    if (t.type === "expense" && (t.payment || "Main Account") === name) bal += amt;
+    else if (t.type === "income" && (t.payment || "Main Account") === name) bal -= amt;
+    else if (t.type === "transfer") {
+      if (t.toAccount === name) bal += amt;
+      if (t.fromAccount === name) bal -= amt;
+    }
+  });
+  return bal;
+}
+/* Every bar: the amount she sets in Edit accounts, plus the movements
+   recorded against it — salary into Bank raises Bank, food from Cash
+   lowers Cash, paying a debt lowers Debt I owe, lending raises Money
+   I lent. Deleting or editing a movement puts its bar right again.
+   The generic names ("Bank", "Investment", "Debt I owe",
+   "Money I lent") belong to the first bar of that kind. */
+var ACCT_GENERIC = { banks:"Bank", investments:"Investment", debts:"Debt I owe", lent:"Money I lent" };
+function acctMovementNet(kind, item, isFirst) {
+  var netFn = kind === "debts" ? debtTxNet : kind === "lent" ? lentTxNet : txAccountNet;
+  var net = netFn(item.name);
+  if (isFirst && item.name !== ACCT_GENERIC[kind]) net += netFn(ACCT_GENERIC[kind]);
+  return net;
+}
+function acctDisplayedValue(kind, item, isFirst) {
+  var manual = kind === "banks" ? (+item.balance || 0)
+    : kind === "investments" ? (+item.value || 0) : (+item.amount || 0);
+  return manual + acctMovementNet(kind, item, isFirst);
+}
 /* Her five bars, in her order — Bank (CRDB), Investment (UTT), Cash,
    Debt I owe, Money I lent — built from what she has saved, so anything
    she adds later in Edit accounts (a new bank, say) gets its own bubble. */
@@ -1066,47 +1189,62 @@ function acctBubblesList() {
   if (state.banks.length) {
     var hasBankNamedBank = state.banks.some(function(b){ return b.name === "Bank"; });
     state.banks.forEach(function(b, i){
-      list.push({ icon:"🏦", tone:"bank", name:"Bank", sub:b.name || "CRDB",
+      list.push({ key:"bank:" + (b.id || b.name), icon:"🏦", tone:"bank", name:"Bank", sub:b.name || "CRDB",
         value:accountBalance(b.name) + (i === 0 && !hasBankNamedBank ? txAccountNet("Bank") : 0) });
     });
   } else {
-    list.push({ icon:"🏦", tone:"bank", name:"Bank", sub:"CRDB", value:txAccountNet("Bank") });
+    list.push({ key:"bank", icon:"🏦", tone:"bank", name:"Bank", sub:"CRDB", value:txAccountNet("Bank") });
   }
   if (state.investments.length) {
-    state.investments.forEach(function(item){
-      list.push({ icon:"📈", tone:"pink", name:"Investment", sub:item.name || "UTT", value:+item.value || 0 });
+    state.investments.forEach(function(item, i){
+      list.push({ key:"investment:" + (item.id || item.name), icon:"📈", tone:"pink", name:"Investment", sub:item.name || "UTT",
+        value:acctDisplayedValue("investments", item, i === 0) });
     });
   } else {
-    list.push({ icon:"📈", tone:"pink", name:"Investment", sub:"UTT", value:0 });
+    list.push({ key:"investment", icon:"📈", tone:"pink", name:"Investment", sub:"UTT", value:txAccountNet("Investment") - ((state.acctBaseNet || {}).investment || 0) });
   }
-  list.push({ icon:"💵", tone:"cash", name:"Cash", sub:"Cash in hand", value:cashBalance() });
+  list.push({ key:"cash", icon:"💵", tone:"cash", name:"Cash", sub:"Cash in hand", value:cashBalance() });
   if (state.debts.length) {
-    state.debts.forEach(function(item){
-      list.push({ icon:"💳", tone:"peach", name:"Debt I owe", sub:item.name || "Debt", value:+item.amount || 0 });
+    state.debts.forEach(function(item, i){
+      list.push({ key:"debt:" + (item.id || item.name), icon:"💳", tone:"peach", name:"Debt I owe", sub:item.name || "Debt",
+        value:acctDisplayedValue("debts", item, i === 0) });
     });
   } else {
-    list.push({ icon:"💳", tone:"peach", name:"Debt I owe", sub:"Nothing owed", value:0 });
+    list.push({ key:"debt", icon:"💳", tone:"peach", name:"Debt I owe", sub:"Nothing owed", value:debtTxNet("Debt I owe") - ((state.acctBaseNet || {}).debt || 0) });
   }
   var lentOut = state.lent.filter(function(item){ return !item.repaid; });
   if (lentOut.length) {
-    lentOut.forEach(function(item){
-      list.push({ icon:"🤲", tone:"lav", name:"Money I lent", sub:item.name || "Lent out", value:+item.amount || 0 });
+    lentOut.forEach(function(item, i){
+      list.push({ key:"lent:" + (item.id || item.name), icon:"🤲", tone:"lav", name:"Money I lent", sub:item.name || "Lent out",
+        value:acctDisplayedValue("lent", item, i === 0) });
     });
   } else {
-    list.push({ icon:"🤲", tone:"lav", name:"Money I lent",
-      sub:state.lent.length ? "All settled ♡" : "Not lent out", value:0 });
+    list.push({ key:"lent", icon:"🤲", tone:"lav", name:"Money I lent",
+      sub:state.lent.length ? "All settled ♡" : "Not lent out", value:lentTxNet("Money I lent") - ((state.acctBaseNet || {}).lent || 0) });
   }
+  /* her rearranged order wins; bars she has not placed yet keep their
+     usual order after the placed ones, so new accounts join at the end */
+  var order = state.acctOrder || [];
+  list.sort(function(a, b){
+    var ia = order.indexOf(a.key), ib = order.indexOf(b.key);
+    if (ia < 0 && ib < 0) return 0;
+    if (ia < 0) return 1;
+    if (ib < 0) return -1;
+    return ia - ib;
+  });
   return list;
 }
 function acctBubbleHTML(item) {
-  return '<div class="acct-bubble tone-' + item.tone + '">' +
+  return '<div class="acct-bubble tone-' + item.tone + '" data-key="' + esc(item.key) + '" tabindex="0" ' +
+    'aria-label="' + esc(item.name + ", " + item.sub + ", " + fmt(item.value) + ". Press and hold to rearrange.") + '">' +
     '<span class="acct-ic" aria-hidden="true">' + item.icon + '</span>' +
     '<span class="grow"><span class="nm">' + esc(item.name) + '</span><span class="sub">' + esc(item.sub) + '</span></span>' +
     '<span class="vl">' + esc(fmt(item.value)) + '</span></div>';
 }
 function acctBubblesHTML(compact) {
   return '<div class="acct-bubbles' + (compact ? " compact" : "") + '" aria-label="Your accounts">' +
-    acctBubblesList().map(acctBubbleHTML).join("") + '</div>';
+    acctBubblesList().map(acctBubbleHTML).join("") + '</div>' +
+    (compact ? "" : '<p class="acct-hint">Press and hold a bar, then drag to rearrange ♡</p>');
 }
 function renderAccounts() {
   var sums = monthSums(viewYM);
@@ -1129,6 +1267,137 @@ function renderAccounts() {
   $("acctStrip").innerHTML = strip;
   $("acctBubbles").innerHTML = acctBubblesHTML(false);
 }
+
+/* Rearrange the bars: press and hold one (~350ms) and she lifts with a
+   soft shadow, then follows the finger up or down while the others
+   slide out of her way — Cash to the top, Investment to the bottom,
+   however she likes. A quick touch still scrolls and swipes between
+   tabs exactly as before; only the hold starts a drag. The new order
+   is saved with everything else, so it is still there next open. */
+var acctDragActive = false;
+(function bindAcctDrag(){
+  var wrap = $("acctBubbles");
+  if (!wrap) return;
+  var drag = null;
+  function bubbleOf(t) { return t && t.closest ? t.closest(".acct-bubble") : null; }
+  function saveOrder(kids) {
+    state.acctOrder = kids.map(function(k){ return k.getAttribute("data-key"); });
+    save();
+  }
+  function cleanup() {
+    if (!drag) return;
+    clearTimeout(drag.timer);
+    if (drag.container) drag.container.classList.remove("dragging");
+    if (drag.kids) drag.kids.forEach(function(k){ k.style.transform = ""; });
+    drag.el.classList.remove("drag-lift");
+    drag.el.style.transform = "";
+    acctDragActive = false;
+    drag = null;
+  }
+  function activate() {
+    if (!drag) return;
+    var container = drag.el.parentNode;
+    var kids = Array.prototype.slice.call(container.children);
+    var rects = kids.map(function(k){ return k.getBoundingClientRect(); });
+    drag.container = container;
+    drag.kids = kids;
+    drag.rects = rects;
+    drag.from = kids.indexOf(drag.el);
+    drag.to = drag.from;
+    drag.h = rects[drag.from].height;
+    drag.gap = kids.length > 1 ? Math.max(0, rects[1].top - rects[0].bottom) : 12;
+    drag.minDy = rects[0].top - rects[drag.from].top;
+    drag.maxDy = rects[rects.length - 1].bottom - rects[drag.from].bottom;
+    drag.active = true;
+    acctDragActive = true;
+    container.classList.add("dragging");
+    drag.el.classList.add("drag-lift");
+    drag.el.style.transform = "scale(1.02)";
+    if (navigator.vibrate) { try { navigator.vibrate(15); } catch (e) {} }
+  }
+  function begin(el, x, y) {
+    if (drag) cleanup();
+    drag = { el:el, startX:x, startY:y, active:false,
+             timer:setTimeout(activate, 350) };
+  }
+  function move(x, y) {
+    if (!drag) return false;
+    if (!drag.active) {
+      /* moved before the hold finished: she is scrolling or swiping */
+      if (Math.abs(x - drag.startX) > 10 || Math.abs(y - drag.startY) > 10) cleanup();
+      return false;
+    }
+    var dy = Math.max(drag.minDy, Math.min(drag.maxDy, y - drag.startY));
+    drag.el.style.transform = "translateY(" + dy + "px) scale(1.02)";
+    var center = drag.rects[drag.from].top + drag.h / 2 + dy;
+    var to = 0;
+    drag.kids.forEach(function(k, i){
+      if (i === drag.from) return;
+      if (drag.rects[i].top + drag.rects[i].height / 2 < center) to++;
+    });
+    drag.to = to;
+    var shift = drag.h + drag.gap;
+    drag.kids.forEach(function(k, i){
+      if (i === drag.from) return;
+      var t = 0;
+      if (drag.from < to && i > drag.from && i <= to) t = -shift;
+      else if (to < drag.from && i < drag.from && i >= to) t = shift;
+      k.style.transform = t ? "translateY(" + t + "px)" : "";
+    });
+    return true;
+  }
+  function finish() {
+    if (!drag) return;
+    if (drag.active && drag.to !== drag.from) {
+      var kids = drag.kids.slice();
+      var el = kids.splice(drag.from, 1)[0];
+      kids.splice(drag.to, 0, el);
+      kids.forEach(function(k){ drag.container.appendChild(k); });
+      saveOrder(kids);
+      toast("Rearranged ♡");
+    }
+    cleanup();
+  }
+  wrap.addEventListener("touchstart", function(e){
+    if (e.touches.length !== 1) return;
+    var b = bubbleOf(e.target);
+    if (b) begin(b, e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive:true });
+  wrap.addEventListener("touchmove", function(e){
+    if (!drag || e.touches.length !== 1) return;
+    /* once she is dragging, the page must not scroll away under her */
+    if (move(e.touches[0].clientX, e.touches[0].clientY)) e.preventDefault();
+  }, { passive:false });
+  wrap.addEventListener("touchend", finish, { passive:true });
+  wrap.addEventListener("touchcancel", cleanup, { passive:true });
+  wrap.addEventListener("mousedown", function(e){
+    if (e.button !== 0) return;
+    var b = bubbleOf(e.target);
+    if (b) begin(b, e.clientX, e.clientY);
+  });
+  document.addEventListener("mousemove", function(e){
+    if (drag) move(e.clientX, e.clientY);
+  });
+  document.addEventListener("mouseup", finish);
+  wrap.addEventListener("contextmenu", function(e){
+    if (bubbleOf(e.target)) e.preventDefault();
+  });
+  /* keyboard way too: focus a bar, arrow up / down moves her */
+  wrap.addEventListener("keydown", function(e){
+    var b = bubbleOf(e.target);
+    if (!b || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+    e.preventDefault();
+    var container = b.parentNode;
+    var kids = Array.prototype.slice.call(container.children);
+    var i = kids.indexOf(b), j = i + (e.key === "ArrowUp" ? -1 : 1);
+    if (j < 0 || j >= kids.length) return;
+    kids.splice(i, 1);
+    kids.splice(j, 0, b);
+    kids.forEach(function(k){ container.appendChild(k); });
+    saveOrder(kids);
+    b.focus();
+  });
+})();
 
 /* ---------- modal ---------- */
 var modalOnClose = null, modalCloseTimer = null;
@@ -1390,7 +1659,7 @@ function renderAdd() {
   $("pickFromVal").textContent = add.fromAccount;
   $("pickToVal").textContent = add.toAccount;
   $("pickAccountVal").textContent = add.account;
-  $("pickAccountIc").textContent = add.account === "Cash" ? "💵" : add.account === "Card" ? "💳" : add.account === "Main Account" ? "🏠" : "🏦";
+  $("pickAccountIc").textContent = accountIcon(add.account);
   $("addDesc").placeholder = add.type === "income" ? "What was it? e.g. Salary"
     : add.type === "transfer" ? "Note (optional) e.g. To savings" : "What was it? e.g. Lunch";
 }
@@ -1433,10 +1702,16 @@ $("pickCategory").addEventListener("click", function(){
   }).join("") + '</div>');
 });
 function accountPicker(title, current, onPick) {
-  openModal(title, '<div class="list-pick">' + accountNames().map(function(n){
-    return '<button type="button" data-pick-acct="' + esc(n) + '" class="' + (n === current ? "on" : "") + '">' +
-      '<span aria-hidden="true">' + (n === "Cash" ? "💵" : n === "Card" ? "💳" : n === "Main Account" ? "🏠" : "🏦") + '</span>' +
-      esc(n) + '<span class="muted" style="margin-left:auto;font-size:.9rem">' + esc(fmt(n === "Cash" ? cashBalance() : accountBalance(n))) + '</span></button>';
+  var bubbles = acctBubblesList();
+  function shownValue(opt) {
+    if (opt.name === "Cash") return cashBalance();
+    var hit = bubbles.find(function(b){ return b.sub === opt.name || b.name === opt.name; });
+    return hit ? hit.value : accountBalance(opt.name);
+  }
+  openModal(title, '<div class="list-pick">' + accountOptions().map(function(opt){
+    return '<button type="button" data-pick-acct="' + esc(opt.name) + '" class="' + (opt.name === current ? "on" : "") + '">' +
+      '<span aria-hidden="true">' + opt.icon + '</span>' +
+      esc(opt.label) + '<span class="muted" style="margin-left:auto;font-size:.9rem">' + esc(fmt(shownValue(opt))) + '</span></button>';
   }).join("") + '</div>');
   modalOnClose = null;
   $("modalBody").querySelectorAll("[data-pick-acct]").forEach(function(b){
@@ -1573,10 +1848,11 @@ function openAccountsEditor() {
     var meta = ACCT_KINDS[kind];
     html += '<h2 class="group-title">' + meta.icon + ' ' + meta.title + '</h2>';
     if (!state[kind].length) html += '<p class="small muted" style="font-weight:800">' + meta.empty + '</p>';
-    state[kind].forEach(function(item){
+    var firstOpen = state[kind].findIndex(function(x){ return kind !== "lent" || !x.repaid; });
+    state[kind].forEach(function(item, idx){
       html += '<div class="acct-item"><div><div class="nm">' + esc(item.name) + '</div>' +
         (kind === "lent" ? '<div class="tiny muted" style="font-weight:800">' + (item.repaid ? "all settled ♡" : "not repaid yet") + '</div>' : "") +
-        '</div><div class="vl">' + esc(fmt(acctValue(kind, item))) + '</div>' +
+        '</div><div class="vl">' + esc(fmt(acctDisplayedValue(kind, item, idx === firstOpen))) + '</div>' +
         (kind === "lent" ? '<button class="pill-tag' + (item.repaid ? " done" : "") + '" type="button" data-toggle-lent="' + item.id + '">' + (item.repaid ? "Repaid ♡" : "Mark repaid") + '</button>' : "") +
         '<button class="pill-tag" type="button" data-edit-acct="' + kind + ':' + item.id + '">Edit</button></div>';
     });
@@ -1620,17 +1896,22 @@ function openCashForm(mode) {
   $("cashSave").addEventListener("click", function(){
     var amount = Math.max(0, Math.round(+$("cashAmt").value || 0));
     if (adding) state.cashAmount = (+state.cashAmount || 0) + amount;
-    else state.cashAmount = amount - accountBalance("Cash");
+    else state.cashAmount = amount - txAccountNet("Cash");
     save(); renderAll(); openAccountsEditor(); toast("Saved ♡");
   });
 }
 function openAcctForm(kind, item) {
   var meta = ACCT_KINDS[kind];
+  /* the amount she sees and edits is the bar's full amount, movements
+     included; saving keeps the movements and adjusts the base under
+     them, so nothing is ever counted twice */
+  var firstOpen = state[kind].findIndex(function(x){ return kind !== "lent" || !x.repaid; });
+  var isFirst = item ? state[kind].indexOf(item) === firstOpen : firstOpen < 0;
   openModal((item ? "Edit " : "Add ") + meta.title.toLowerCase(),
     '<div class="field"><label for="acctName">' + meta.nameLabel + '</label>' +
     '<input id="acctName" type="text" value="' + esc(item ? item.name : "") + '" placeholder="' + meta.ph + '" /></div>' +
     '<div class="field"><label for="acctAmt">' + meta.amtLabel + ' (' + esc(sym()) + ')</label>' +
-    '<input id="acctAmt" type="number" inputmode="numeric" min="0" value="' + (item ? acctValue(kind, item) : "") + '" placeholder="0" /></div>' +
+    '<input id="acctAmt" type="number" inputmode="numeric" min="0" value="' + (item ? Math.max(0, Math.round(acctDisplayedValue(kind, item, isFirst))) : "") + '" placeholder="0" /></div>' +
     (kind === "lent" ? '<div class="field"><label for="acctRepaid">Repaid?</label><select id="acctRepaid">' +
       '<option value="no"' + (item && item.repaid ? "" : " selected") + '>Not yet</option>' +
       '<option value="yes"' + (item && item.repaid ? " selected" : "") + '>Yes, repaid ♡</option></select></div>' : ""),
@@ -1648,9 +1929,10 @@ function openAcctForm(kind, item) {
     if (!name) { toast("Give it a name first ♡"); return; }
     var obj = item || { id:uid() };
     obj.name = name;
-    if (kind === "banks") obj.balance = amount;
-    else if (kind === "investments") obj.value = amount;
-    else obj.amount = amount;
+    var base = amount - acctMovementNet(kind, obj, isFirst);
+    if (kind === "banks") obj.balance = base;
+    else if (kind === "investments") obj.value = base;
+    else obj.amount = base;
     if (kind === "lent") obj.repaid = $("acctRepaid").value === "yes";
     if (!item) state[kind].push(obj);
     save(); renderAll(); openAccountsEditor(); toast("Saved ♡");
@@ -1788,7 +2070,7 @@ function renderProfile() {
     setRow("☁️", true, "Save backup to cloud", "Pick Google Drive or another app", "cloud") +
     setRow("⬆️", true, "Import backup", "Bring a backup file back in", "import") +
     '<details class="set-row"><summary>ℹ️ Tutorial</summary><div class="detail-body">' +
-    'Tap the sparkly + button, then type a sentence inside Add — “food 1,500”, “I spent 5,000 on lunch”, “salary 100,000 bank” — and tap Save once. Jar saves it straight away, to Cash unless you name another account. ' +
+    'Tap the sparkly + button, then type a sentence inside Add — “food 1,500”, “salary 500,000 bank”, “paid debt 20,000”, “lent 5,000” — and tap Save once. Jar saves it straight away, to Cash unless you name another account, and the account bars update themselves — no adding it again in Accounts. Press and hold a bar in Accounts to drag her into a new order. ' +
     'Inside Add you can also ask: “how much is left this month?” or “what did I spend most on?” ' +
     'Swipe a movement left to delete it, tap it to edit. Budget shows what is available per category; Insights tells you if you are broke or not; Accounts shows your balance and movements.</div></details>' +
     '<details class="set-row"><summary>💬 Help &amp; support</summary><div class="detail-body">' +
@@ -2043,17 +2325,49 @@ function findCategory(text) {
   }
   return null;
 }
+/* Which bar did she name? Cash, Bank/Crdb, Investment/Utt, Debt I owe,
+   Money I lent — or any account she added, by its own name. The first
+   one she mentions wins, so "from bank to debt" reads the right way. */
 function findPayment(text) {
-  var lower = text.toLowerCase();
-  if (lower.indexOf("airtel") >= 0) return "Cash"; /* Airtel Money is gone; Cash is her main account */
-  if (/\bcash\b/.test(lower)) return "Cash";
-  if (/\bcard\b/.test(lower)) return "Card";
-  for (var i = 0; i < state.banks.length; i++) {
-    if (state.banks[i].name && lower.indexOf(state.banks[i].name.toLowerCase()) >= 0) return state.banks[i].name;
+  var lower = " " + text.toLowerCase() + " ";
+  var best = null, bestAt = Infinity, bestLen = -1;
+  function consider(at, len, value) {
+    if (at < 0) return;
+    if (at < bestAt || (at === bestAt && len > bestLen)) { best = value; bestAt = at; bestLen = len; }
   }
-  if (/\bbank\b/.test(lower)) return "Bank";
-  if (lower.indexOf("main account") >= 0) return "Main Account";
-  return null;
+  function word(re, value) {
+    var m = lower.match(re);
+    if (m) consider(m.index, m[0].length, value);
+  }
+  function named(items) {
+    items.forEach(function(item){
+      if (!item.name) return;
+      consider(lower.indexOf(item.name.toLowerCase()), item.name.length, item.name);
+    });
+  }
+  word(/\bairtel\b/, "Cash"); /* Airtel Money is gone; Cash is her main account */
+  word(/\bcash\b/, "Cash");
+  word(/\bcard\b/, "Card");
+  word(/\bmain account\b/, "Main Account");
+  word(/\bbank\b/, state.banks.length ? state.banks[0].name : "Bank");
+  word(/\b(investment|investments|utt)\b/,
+       state.investments.length ? state.investments[0].name : "Investment");
+  word(/\bdebt\b/, state.debts.length ? state.debts[0].name : "Debt I owe");
+  word(/\b(lent|lend|lending|repaid|repayment)\b/, "Money I lent");
+  named(state.banks);
+  named(state.investments);
+  named(state.debts);
+  named(state.lent);
+  return best;
+}
+function isDebtTarget(name) {
+  return name === "Debt I owe" || state.debts.some(function(x){ return x.name === name; });
+}
+function isLentTarget(name) {
+  return name === "Money I lent" || state.lent.some(function(x){ return x.name === name; });
+}
+function isInvestmentTarget(name) {
+  return name === "Investment" || state.investments.some(function(x){ return x.name === name; });
 }
 var NUM_WORDS = { zero:0, one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9,
   ten:10, eleven:11, twelve:12, thirteen:13, fourteen:14, fifteen:15, sixteen:16, seventeen:17,
@@ -2104,7 +2418,7 @@ function cleanDesc(text, category, type) {
   var s = " " + text + " ";
   s = s.replace(/(\d{1,3}(?:[,\s]\d{3})+|\d+(?:\.\d+)?)\s*(k|thousand|m|million)?\b/gi, " ");
   s = s.replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million)\b/gi, " ");
-  s = s.replace(/\b(i|me|my|spent|spend|paid|pay|bought|buy|got|received|receive|earned|income|expense|transfer|move|moved|sent|send|on|for|at|to|from|with|via|using|today|yesterday|tomorrow|airtel money|airtel|cash|card|bank|main account|tzs|tsh|shillings?|please|jar)\b/gi, " ");
+  s = s.replace(/\b(i|me|my|spent|spend|paid|pay|bought|buy|got|received|receive|earned|income|expense|transfer|move|moved|sent|send|on|for|at|to|from|with|via|using|today|yesterday|tomorrow|airtel money|airtel|cash|card|bank|main account|investment|investments|invested|invest|utt|debt|lent|lend|lending|repaid|repayment|borrowed|tzs|tsh|shillings?|please|jar)\b/gi, " ");
   s = s.replace(/[^\p{L}\p{N}\s'’-]/gu, " ").replace(/\s+/g, " ").trim();
   if (!s) return type === "income" ? "Income" : type === "transfer" ? "Transfer" : (category || "Expense");
   return s.charAt(0).toUpperCase() + s.slice(1);
@@ -2114,12 +2428,31 @@ function parseSentence(text) {
   var amount = findAmount(text);
   var type = "expense";
   if (/\b(transfer|move|moved|send|sent)\b/.test(lower) && /\bto\b/.test(lower)) type = "transfer";
-  else if (/\b(got paid|salary|received|receive|income|allowance|earned|pocket money|refund|was paid|payment received|sold|bonus)\b/.test(lower)) type = "income";
+  else if (/\b(got paid|salary|received|receive|income|allowance|earned|pocket money|refund|was paid|payment received|sold|bonus|repaid|repayment|borrowed)\b/.test(lower)) type = "income";
   else if (/\bgot\b/.test(lower) && amount) type = "income";
-  var category = type === "expense" ? (findCategory(text) || "Other") : null;
   var payment = findPayment(text);
   var fromAccount = "Cash", toAccount = "Bank";
-  if (type === "transfer") {
+  /* Money moving between her bars is a transfer, so both bars move
+     together with no re-entry: paying a debt (Cash down, Debt I owe
+     down), lending (Cash down, Money I lent up), investing (Cash
+     down, Investment up), being repaid (Money I lent down, Cash up),
+     borrowing (Debt I owe up, Cash up). */
+  if (type === "expense" && payment && isDebtTarget(payment)) {
+    type = "transfer"; fromAccount = "Cash"; toAccount = payment;
+  } else if (type === "expense" && payment && isLentTarget(payment)) {
+    type = "transfer"; fromAccount = "Cash"; toAccount = payment;
+  } else if (type === "expense" && payment && isInvestmentTarget(payment) &&
+             /\b(invest|invested|put|added|saved|save)\b/.test(lower)) {
+    type = "transfer"; fromAccount = "Cash"; toAccount = payment;
+  } else if (type === "income" && payment && isLentTarget(payment) &&
+             /\b(repaid|repayment)\b/.test(lower)) {
+    type = "transfer"; fromAccount = payment; toAccount = "Cash";
+  } else if (type === "income" && payment && isDebtTarget(payment) &&
+             /\b(borrowed|loan)\b/.test(lower)) {
+    type = "transfer"; fromAccount = payment; toAccount = "Cash";
+  }
+  var category = type === "expense" ? (findCategory(text) || "Other") : null;
+  if (type === "transfer" && /\b(transfer|move|moved|send|sent)\b/.test(lower) && /\bto\b/.test(lower)) {
     var toPart = lower.split(/\bto\b/).pop();
     var fromPart = lower.split(/\bfrom\b/).pop();
     toAccount = findPayment(toPart) || toAccount;
@@ -2262,6 +2595,7 @@ function switchTab(name, dir) {
               onMv:!!(e.target.closest && e.target.closest(".mv-wrap")) };
   }, true);
   document.addEventListener("pointerup", function(e){
+    if (acctDragActive) { start = null; return; } /* rearranging a bar, not swiping tabs */
     if (!start || e.pointerId !== start.id) return;
     var s = start; start = null;
     var dx = e.clientX - s.x, dy = e.clientY - s.y, dt = e.timeStamp - s.t;
