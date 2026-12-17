@@ -1243,20 +1243,6 @@ function toggleRow(icon, label, value, on, action) {
 function renderProfile() {
   var s = state.settings;
   $("profileName").textContent = s.name || "Oli";
-  var recurRows = state.recurring.length
-    ? state.recurring.map(function(r){
-        return '<div class="acct-item"><div><div class="nm">' + esc(r.desc) + '</div>' +
-          '<div class="tiny muted" style="font-weight:800">every ' + r.num + ' ' + r.unit + ' · next ' + esc(dateLabel(r.nextDate)) + (r.active ? "" : " · paused") + '</div></div>' +
-          '<div class="vl">' + esc(fmt(r.amount)) + '</div>' +
-          '<button class="pill-tag" type="button" data-recur-toggle="' + r.id + '">' + (r.active ? "Pause" : "Resume") + '</button>' +
-          '<button class="pill-tag" type="button" data-recur-del="' + r.id + '">Delete</button></div>';
-      }).join("")
-    : '<p class="small muted" style="font-weight:800">Nothing repeating yet. Use the 🔁 button when adding.</p>';
-  var catRows = state.categories.map(function(c, i){
-    return '<div class="acct-item"><span class="cat-circle" style="background:' + esc(c.bg) + ';width:46px;height:46px;font-size:1.25rem">' + c.emoji + '</span>' +
-      '<div class="nm">' + esc(c.name) + '</div>' +
-      '<button class="pill-tag" type="button" data-cat-edit="' + i + '" style="margin-left:auto">Edit</button></div>';
-  }).join("");
   $("profileBody").innerHTML =
     setRow("👤", false, "Name", s.name || "Oli", "name") +
     setRow("$", false, "Currency", s.currency || "TZS", "currency") +
@@ -1267,9 +1253,6 @@ function renderProfile() {
     setRow("🌙", false, "Theme", s.theme === "dark" ? "Night" : s.theme === "light" ? "Light" : "Auto", "theme") +
     toggleRow("🔔", "Daily reminder", s.reminderOn ? "On · " + (s.reminderTime || "20:00") : "Off", !!s.reminderOn, "reminder") +
     (s.reminderOn ? setRow("🕗", false, "Reminder time & note", (s.reminderTime || "20:00") + (s.reminderText ? " · " + s.reminderText : ""), "reminderDetail") : "") +
-    '<h2 class="group-title">Categories</h2>' + catRows +
-    '<button class="edit-pill" type="button" data-set="addCategory" style="margin-top:12px">+ Add category</button>' +
-    '<h2 class="group-title">Repeating</h2>' + recurRows +
     '<h2 class="group-title">Your data</h2>' +
     '<p class="small muted" style="font-weight:800;margin:0 4px 14px;line-height:1.55">Before installing or updating, save a backup of everything — movements, budgets, categories, accounts and settings. Jar never sends it anywhere on her own; you choose where it goes ♡</p>' +
     setRow("⬇️", true, "Export backup", "Download everything as one file", "export") +
@@ -1303,21 +1286,6 @@ function renderProfile() {
   });
   $("profileBody").querySelectorAll("[data-set]").forEach(function(b){
     b.addEventListener("click", function(){ profileAction(b.getAttribute("data-set")); });
-  });
-  $("profileBody").querySelectorAll("[data-cat-edit]").forEach(function(b){
-    b.addEventListener("click", function(){ openCategoryForm(+b.getAttribute("data-cat-edit")); });
-  });
-  $("profileBody").querySelectorAll("[data-recur-toggle]").forEach(function(b){
-    b.addEventListener("click", function(){
-      var r = state.recurring.find(function(x){ return x.id === b.getAttribute("data-recur-toggle"); });
-      if (r) { r.active = !r.active; save(); renderProfile(); }
-    });
-  });
-  $("profileBody").querySelectorAll("[data-recur-del]").forEach(function(b){
-    b.addEventListener("click", function(){
-      state.recurring = state.recurring.filter(function(x){ return x.id !== b.getAttribute("data-recur-del"); });
-      save(); renderProfile(); toast("Repeating item removed ♡");
-    });
   });
 }
 function simplePrompt(title, label, value, type, onSave) {
