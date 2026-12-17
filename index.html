@@ -255,34 +255,37 @@ details.set-row .detail-body{margin-top:12px;font-weight:700;line-height:1.55;co
 }
 
 /* gentle in-app transitions — clean and simple, no sparkles */
-:root{--ease:cubic-bezier(.22,.61,.36,1);--ease-soft:cubic-bezier(.32,.72,0,1)}
+:root{--ease:cubic-bezier(.22,.61,.36,1);--ease-snap:cubic-bezier(.22,.9,.24,1)}
 button{transition:transform .18s var(--ease),background-color .2s ease,color .2s ease,opacity .2s ease}
 button:active{transform:scale(.97)}
 .add-fab:active,.mic-btn:active,.swap-round:active{transform:scale(.93)}
 .nav-btn{gap:0}
-.nav-btn .nav-lab{display:inline-block;max-width:0;opacity:0;overflow:hidden;white-space:nowrap;margin-left:0;transition:max-width .28s var(--ease),opacity .2s ease,margin-left .28s var(--ease)}
+.nav-btn .nav-lab{display:inline-block;max-width:0;opacity:0;overflow:hidden;white-space:nowrap;margin-left:0;transition:max-width .18s var(--ease-snap),opacity .14s ease,margin-left .18s var(--ease-snap)}
 .nav-btn.on .nav-lab{max-width:96px;opacity:1;margin-left:8px}
 .carousel .months button{transition:opacity .2s ease,color .2s ease,font-size .25s var(--ease),transform .18s var(--ease)}
-@keyframes pageIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-.page-in{animation:pageIn .28s var(--ease) both}
-html,body{overflow-x:clip}
+@keyframes pageIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.page-in{animation:pageIn .2s var(--ease-snap) both}
+html,body{overflow-x:clip;overscroll-behavior-x:none}
+img{-webkit-user-drag:none}
 .wrap{position:relative;touch-action:pan-y}
-.wrap.swipe-active{overflow:hidden}
-@keyframes pageSlideFromRight{from{opacity:.55;transform:translateX(36px)}to{opacity:1;transform:none}}
-@keyframes pageSlideFromLeft{from{opacity:.55;transform:translateX(-36px)}to{opacity:1;transform:none}}
-.page-in.slide-from-right{animation:pageSlideFromRight .38s var(--ease-soft) both}
-.page-in.slide-from-left{animation:pageSlideFromLeft .38s var(--ease-soft) both}
-.swipe-dragging{transition:none!important;will-change:transform}
-.swipe-settling{transition:transform .36s var(--ease-soft)!important;will-change:transform}
-.swipe-peek{position:absolute;left:0;width:100%;min-height:100vh;z-index:6;background:var(--bg);pointer-events:none;box-shadow:0 0 36px rgba(216,180,254,.28)}
-@keyframes riseIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-.page-in .mv-wrap,.page-in .bud-row,.page-in .stat,.page-in .acct-item,.page-in .set-row,.page-in .verdict-card,.page-in .net-card,.page-in .reminder-banner,.page-in .empty{animation:riseIn .3s var(--ease) both}
+.wrap.swipe-active{overflow:hidden;-webkit-user-select:none;user-select:none}
+.wrap.swipe-active *{transition:none!important;animation:none!important}
+@keyframes pageSlideFromRight{from{opacity:.65;transform:translateX(24px)}to{opacity:1;transform:none}}
+@keyframes pageSlideFromLeft{from{opacity:.65;transform:translateX(-24px)}to{opacity:1;transform:none}}
+.page-in.slide-from-right{animation:pageSlideFromRight .2s var(--ease-snap) both}
+.page-in.slide-from-left{animation:pageSlideFromLeft .2s var(--ease-snap) both}
+.swipe-dragging{transition:none!important;will-change:transform;backface-visibility:hidden}
+.swipe-settling{transition:transform .2s var(--ease-snap)!important;will-change:transform;backface-visibility:hidden}
+.swipe-peek{position:absolute;left:0;width:100%;min-height:100vh;z-index:6;background:var(--bg);pointer-events:none}
+/* donut/bars/tags animate only on a tap arrival (.page-in), never on a
+   swipe arrival or a plain re-render, so swiping lands instantly */
 @keyframes donutIn{from{stroke-dasharray:0 999}}
-.donut-zone circle[stroke-dasharray]{animation:donutIn .55s var(--ease) both}
+.page-in .donut-zone circle[stroke-dasharray]{animation:donutIn .38s var(--ease) both}
 @keyframes tagIn{from{opacity:0}to{opacity:1}}
-.donut-tag{animation:tagIn .3s ease .28s both}
+.page-in .donut-tag{animation:tagIn .2s ease .14s both}
 @keyframes barIn{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-.bud-bar i{transform-origin:left center;animation:barIn .5s var(--ease) both}
+.bud-bar i{transform-origin:left center}
+.page-in .bud-bar i{animation:barIn .32s var(--ease) both}
 @keyframes addIn{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:none}}
 .add-screen.open{animation:addIn .3s var(--ease) both}
 @keyframes addOut{to{opacity:0;transform:translateY(22px)}}
@@ -298,7 +301,7 @@ html,body{overflow-x:clip}
 @media (prefers-reduced-motion:reduce){
 button,.nav-btn .nav-lab,.carousel .months button{transition:none}
 button:active,.add-fab:active,.mic-btn:active,.swap-round:active{transform:none}
-.page-in,.page-in.slide-from-right,.page-in.slide-from-left,.page-in .mv-wrap,.page-in .bud-row,.page-in .stat,.page-in .acct-item,.page-in .set-row,.page-in .verdict-card,.page-in .net-card,.page-in .reminder-banner,.page-in .empty,.donut-zone circle[stroke-dasharray],.donut-tag,.bud-bar i,.add-screen.open,.add-screen.closing,.modal-back.open,.modal-back.open .modal,.modal-back.closing,.modal-back.closing .modal{animation:none}
+.page-in,.page-in.slide-from-right,.page-in.slide-from-left,.page-in .donut-zone circle[stroke-dasharray],.page-in .donut-tag,.page-in .bud-bar i,.add-screen.open,.add-screen.closing,.modal-back.open,.modal-back.open .modal,.modal-back.closing,.modal-back.closing .modal{animation:none}
 .swipe-dragging,.swipe-settling,.swipe-peek{transition:none!important}
 }
 </style>
@@ -1937,10 +1940,8 @@ function animatePage(name, dir) {
   page.classList.add("page-in");
   if (dir > 0) page.classList.add("slide-from-right");
   else if (dir < 0) page.classList.add("slide-from-left");
-  page.querySelectorAll(".mv-wrap,.bud-row,.stat,.acct-item,.set-row,.verdict-card,.net-card,.reminder-banner")
-    .forEach(function(el, i){ el.style.animationDelay = Math.min(i, 9) * 32 + "ms"; });
   if (page._animTimer) clearTimeout(page._animTimer);
-  page._animTimer = setTimeout(function(){ page.classList.remove("page-in", "slide-from-right", "slide-from-left"); }, 750);
+  page._animTimer = setTimeout(function(){ page.classList.remove("page-in", "slide-from-right", "slide-from-left"); }, 260);
 }
 
 /* ---------- navigation ---------- */
@@ -1962,19 +1963,23 @@ function switchTab(name, dir, opts) {
     b.classList.toggle("on", b.getAttribute("data-tab") === name);
   });
   window.scrollTo(0, 0);
-  renderAll();
+  /* no renderAll here: every page is already rendered and data changes
+     re-render at the moment they happen, so switching is instant */
   if (!(opts && opts.fromSwipe)) animatePage(name, dir);
 }
 
-/* swipe left/right between tabs — soft and fluid: the page follows the
-   finger 1:1 with the neighbouring tab peeking in beside it, a short
-   flick or a quarter-width drag completes the move, anything less
-   springs gently back. Clear horizontal swipes only, so vertical
-   scrolling, month strips/carousels, the donut, inputs and swipe-to-delete
-   rows keep working exactly as before */
+/* swipe left/right between tabs, Instagram-fast: 6px direction lock, then
+   the page tracks the finger 1:1 (transform only, painted in rAF, nothing
+   else animating or re-rendering during the drag), the neighbouring tab —
+   already rendered — peeks in beside it, and on release it settles in
+   ~180-220ms. A 15%-of-width drag or a light flick completes the move.
+   Clear horizontal swipes only, so vertical scrolling, month
+   strips/carousels, the donut, inputs and swipe-to-delete rows keep
+   working exactly as before */
 (function(){
   var app = $("app"); if (!app) return;
   var start = null, suppressClickUntil = 0;
+  var LOCK = 6; /* px before the direction is decided */
   function overlayOpen() {
     return currentTab === "profile" || document.getElementById("splash") ||
       $("addScreen").classList.contains("open") || $("addScreen").classList.contains("closing") ||
@@ -1998,6 +2003,7 @@ function switchTab(name, dir, opts) {
     s.peek = null; s.peekName = null;
   }
   function cleanupDrag(s) {
+    if (s.raf) { cancelAnimationFrame(s.raf); s.raf = 0; }
     var page = pageEl();
     if (page) {
       page.classList.remove("swipe-dragging", "swipe-settling");
@@ -2018,32 +2024,37 @@ function switchTab(name, dir, opts) {
     el.style.top = (window.scrollY || 0) + "px";
   }
   function followFor(s) {
-    /* 1:1 with the finger once past the tiny direction lock; at the first
-       or last tab a soft rubber-band gives instead of a hard stop */
-    var dx = s.dx, sign = dx < 0 ? -1 : 1;
-    var follow = dx - sign * Math.min(4, Math.abs(dx) * 0.5);
-    if (!neighbourName(sign))
-      follow = sign * 84 * (1 - Math.exp(-Math.abs(follow) / 130));
-    return follow;
+    /* exactly 1:1 with the finger, minus the 6px lock so there is no jump
+       when the drag starts; at the first/last tab only a tiny damped give */
+    var sign = s.dx < 0 ? -1 : 1;
+    var raw = s.dx - sign * LOCK;
+    if (raw * sign < 0) raw = 0;
+    if (!neighbourName(sign)) return sign * Math.min(28, Math.abs(raw) * 0.22);
+    return raw;
   }
   function paint(s) {
+    s.raf = 0;
     var sign = s.dx < 0 ? -1 : 1;
     ensurePeek(s, sign);
     s.follow = followFor(s);
     var page = pageEl();
-    if (page) page.style.transform = "translateX(" + s.follow + "px)";
+    if (page) page.style.transform = "translate3d(" + s.follow + "px,0,0)";
     if (s.peek) s.peek.style.transform =
-      "translateX(" + ((sign < 0 ? s.width : -s.width) + s.follow) + "px)";
+      "translate3d(" + ((sign < 0 ? s.width : -s.width) + s.follow) + "px,0,0)";
+  }
+  function schedulePaint(s) {
+    if (!s.raf) s.raf = requestAnimationFrame(function(){ paint(s); });
   }
   function velocity(s) {
-    var pts = s.samples, now = pts.length ? pts[pts.length - 1].t : 0, first = null;
-    for (var i = pts.length - 1; i >= 0; i--) {
-      if (now - pts[i].t > 100) break;
+    var pts = s.samples;
+    if (pts.length < 2) return 0;
+    var last = pts[pts.length - 1], first = last;
+    for (var i = pts.length - 2; i >= 0; i--) {
+      if (last.t - pts[i].t > 80) break;
       first = pts[i];
     }
-    if (!first || pts.length < 2) return 0;
-    var dt = now - first.t;
-    return dt >= 16 ? (pts[pts.length - 1].x - first.x) / dt : 0;
+    var dt = last.t - first.t;
+    return dt >= 8 ? (last.x - first.x) / dt : 0;
   }
   app.addEventListener("pointerdown", function(e){
     if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
@@ -2054,18 +2065,25 @@ function switchTab(name, dir, opts) {
     if (start && start.locked) cleanupDrag(start);
     if (overlayOpen() || TAB_ORDER.indexOf(currentTab) < 0 || excluded(e.target)) { start = null; return; }
     start = { id:e.pointerId, x:e.clientX, y:e.clientY, locked:false, dead:false,
-              dx:0, dy:0, follow:0, peek:null, peekName:null,
+              dx:0, dy:0, follow:0, peek:null, peekName:null, raf:0,
               width:app.clientWidth || window.innerWidth || 360,
               samples:[{ x:e.clientX, t:performance.now() }] };
   });
   app.addEventListener("pointermove", function(e){
     if (!start || e.pointerId !== start.id || start.dead) return;
-    start.dx = e.clientX - start.x; start.dy = e.clientY - start.y;
-    start.samples.push({ x:e.clientX, t:performance.now() });
-    if (start.samples.length > 24) start.samples.shift();
+    var ev = e;
+    if (e.getCoalescedEvents) {
+      var coalesced = e.getCoalescedEvents();
+      if (coalesced.length) ev = coalesced[coalesced.length - 1];
+    }
+    start.dx = ev.clientX - start.x; start.dy = ev.clientY - start.y;
+    var now = performance.now();
+    start.samples.push({ x:ev.clientX, t:now });
+    while (start.samples.length > 2 && now - start.samples[0].t > 90) start.samples.shift();
     if (!start.locked) {
-      if (Math.abs(start.dy) > 10 && Math.abs(start.dy) > Math.abs(start.dx) * 1.2) { start.dead = true; return; }
-      if (Math.abs(start.dx) > 8 && Math.abs(start.dx) > Math.abs(start.dy) * 1.15) {
+      var adx = Math.abs(start.dx), ady = Math.abs(start.dy);
+      if (ady > LOCK && ady >= adx) { start.dead = true; return; } /* vertical: it's a scroll */
+      if (adx > LOCK && adx > ady) {
         start.locked = true;
         if (!reduceMotion) {
           var page = pageEl();
@@ -2078,33 +2096,36 @@ function switchTab(name, dir, opts) {
         }
       } else return;
     }
-    if (!reduceMotion) paint(start);
+    if (!reduceMotion) schedulePaint(start);
   });
   function finish(e, cancelled) {
     if (!start || e.pointerId !== start.id) return;
     var s = start; start = null;
     if (!s.locked) return;
+    if (s.raf) { cancelAnimationFrame(s.raf); s.raf = 0; }
     if (!cancelled && typeof e.clientX === "number") {
       s.dx = e.clientX - s.x; s.dy = e.clientY - s.y;
       s.samples.push({ x:e.clientX, t:performance.now() });
-      if (!reduceMotion) paint(s);
     }
-    if (Math.abs(s.dx) > 12) suppressClickUntil = Date.now() + 450;
+    /* swallow only the click this gesture itself generates, inside the app;
+       the bottom nav and any real tap right after stay instant */
+    if (Math.abs(s.dx) > 8) suppressClickUntil = Date.now() + 250;
     var sign = s.dx < 0 ? -1 : 1, target = neighbourName(sign), v = velocity(s);
-    var flick = Math.abs(v) >= 0.3 && (v < 0) === (s.dx < 0) && Math.abs(s.dx) >= 14;
-    var commit = !cancelled && !!target && !overlayOpen() &&
-      Math.abs(s.dx) > Math.abs(s.dy) * 0.7 &&
-      (Math.abs(s.dx) >= s.width * 0.25 || flick);
+    var flick = Math.abs(v) >= 0.2 && (v < 0) === (s.dx < 0) && Math.abs(s.dx) >= 10;
+    var flickBack = Math.abs(v) >= 0.35 && (v < 0) !== (s.dx < 0);
+    var commit = !cancelled && !!target && !overlayOpen() && !flickBack &&
+      (Math.abs(s.dx) >= s.width * 0.15 || flick);
     if (reduceMotion) {
       cleanupDrag(s);
       if (commit) switchTab(target, sign < 0 ? 1 : -1);
       return;
     }
+    paint(s); /* settle from the finger's exact last position */
     if (commit) ensurePeek(s, sign);
     var page = pageEl();
-    /* silky settle: longer and softer, a touch quicker after a fast flick */
     var remaining = commit ? s.width - Math.abs(s.follow) : Math.abs(s.follow);
-    var dur = Math.round(Math.max(260, Math.min(380, remaining / Math.max(Math.abs(v), 0.85))));
+    var dur = Math.round(180 + 40 * Math.min(1, remaining / s.width)); /* 180-220ms */
+    app.classList.remove("swipe-active");
     [page, s.peek].forEach(function(el){
       if (!el) return;
       el.classList.remove("swipe-dragging");
@@ -2114,22 +2135,38 @@ function switchTab(name, dir, opts) {
     if (commit) document.querySelectorAll("[data-tab]").forEach(function(b){
       b.classList.toggle("on", b.getAttribute("data-tab") === target);
     });
+    void app.offsetWidth; /* let the settling transition register before moving */
     requestAnimationFrame(function(){
-      if (page) page.style.transform = commit ? "translateX(" + sign * s.width + "px)" : "";
-      if (s.peek) s.peek.style.transform = commit ? "translateX(0px)" :
-        "translateX(" + (sign < 0 ? s.width : -s.width) + "px)";
+      if (page) page.style.transform = commit ? "translate3d(" + sign * s.width + "px,0,0)" : "";
+      if (s.peek) s.peek.style.transform = commit ? "translate3d(0,0,0)" :
+        "translate3d(" + (sign < 0 ? s.width : -s.width) + "px,0,0)";
     });
+    var settled = false;
     var done = function(){
-      pendingSwipe = null;
+      if (settled) return; settled = true;
+      if (pendingSwipe && pendingSwipe.finish === done) pendingSwipe = null;
       cleanupDrag(s);
       if (commit) switchTab(target, sign < 0 ? 1 : -1, { fromSwipe:true });
     };
-    pendingSwipe = { timer:setTimeout(done, dur + 30), cleanup:function(){ cleanupDrag(s); }, finish:done };
+    var abort = function(){
+      if (settled) return; settled = true;
+      cleanupDrag(s);
+    };
+    var watcher = s.peek || page;
+    if (watcher) watcher.addEventListener("transitionend", function te(ev){
+      if (ev.propertyName !== "transform") return;
+      watcher.removeEventListener("transitionend", te);
+      done();
+    });
+    pendingSwipe = { timer:setTimeout(done, dur + 60), cleanup:abort, finish:done };
   }
   app.addEventListener("pointerup", function(e){ finish(e, false); });
   app.addEventListener("pointercancel", function(e){ finish(e, true); });
   document.addEventListener("click", function(e){
-    if (Date.now() < suppressClickUntil) { e.preventDefault(); e.stopPropagation(); }
+    if (Date.now() < suppressClickUntil && e.target.closest && e.target.closest("#app")) {
+      suppressClickUntil = 0;
+      e.preventDefault(); e.stopPropagation();
+    }
   }, true);
 })();
 document.querySelectorAll("[data-tab]").forEach(function(b){
