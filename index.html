@@ -142,6 +142,21 @@ input,select{font-family:inherit;color:var(--ink)}
 .net-card{background:var(--lav-soft);border-radius:24px;padding:16px 18px;margin-top:16px;font-weight:800;line-height:1.7}
 .acct-item{display:flex;align-items:center;gap:12px;background:var(--row);border-radius:20px;padding:13px 15px;margin-top:10px;width:100%;text-align:left}
 .acct-item .nm{font-weight:900}.acct-item .vl{margin-left:auto;font-family:"Baloo 2",sans-serif;font-weight:800;white-space:nowrap}
+/* each account her own long horizontal bubble, stacked with space */
+.acct-bubbles{display:flex;flex-direction:column;gap:12px;margin-top:16px}
+.acct-bubble{display:flex;align-items:center;gap:14px;width:100%;min-height:80px;border-radius:34px;padding:13px 20px 13px 13px;box-shadow:var(--shadow-sm)}
+.acct-bubble.tone-lav{background:var(--lav-soft)}
+.acct-bubble.tone-pink{background:var(--pink-soft)}
+.acct-bubble.tone-cash{background:var(--yellow-pill)}
+.acct-bubble.tone-peach{background:var(--peach-soft)}
+.acct-bubble.tone-bank{background:var(--lav)}
+.acct-bubble .acct-ic{width:54px;height:54px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:1.5rem;flex:none}
+.acct-bubble .nm{font-family:"Baloo 2",sans-serif;font-weight:800;font-size:1.18rem;line-height:1.15;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acct-bubble .sub{color:var(--ink-soft);font-weight:800;font-size:.84rem}
+.acct-bubble .vl{margin-left:auto;font-family:"Baloo 2",sans-serif;font-weight:800;font-size:1.22rem;white-space:nowrap}
+.acct-bubbles.compact .acct-bubble{min-height:66px;border-radius:30px}
+.acct-bubbles.compact .acct-ic{width:46px;height:46px;font-size:1.3rem}
+@media (max-width:420px){.acct-bubble{gap:11px;padding-right:16px}.acct-bubble .acct-ic{width:48px;height:48px;font-size:1.35rem}.acct-bubble .nm{font-size:1.05rem}.acct-bubble .vl{font-size:1.05rem}}
 .pill-tag{border-radius:999px;padding:5px 12px;font-weight:900;font-size:.78rem;background:var(--pink);white-space:nowrap}
 .pill-tag.done{background:#e7f0b8;color:#3f6212}
 .bottom-nav{position:fixed;left:12px;right:12px;bottom:calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:40;max-width:660px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:999px;box-shadow:0 12px 34px rgba(88,60,120,.2),0 3px 10px rgba(88,60,120,.12);padding:8px}
@@ -424,6 +439,7 @@ try {
       <button class="edit-pill" type="button" id="editAccountsBtn">✏️ Edit accounts</button>
       <button class="swap-round" type="button" id="acctTransferBtn" aria-label="New transfer">⇄</button>
     </div>
+    <div id="acctBubbles"></div>
     <div id="acctNet"></div>
   </div>
 </section>
@@ -1003,6 +1019,21 @@ function renderAnalysis() {
 
 /* ---------- accounts ---------- */
 function sumArr(arr, fn) { return arr.reduce(function(s,x){ return s + (fn ? fn(x) : (+x.amount || 0)); }, 0); }
+function acctIcon(name) {
+  return name === "Airtel Money" ? "📱" : name === "Cash" ? "💵" : name === "Card" ? "💳" : name === "Main Account" ? "🏠" : "🏦";
+}
+function acctBubbleHTML(name) {
+  var tones = { "Main Account":"lav", "Airtel Money":"pink", "Cash":"cash", "Card":"peach", "Bank":"bank" };
+  var subs = { "Main Account":"Current account", "Airtel Money":"Mobile money", "Cash":"Cash in hand", "Card":"Card", "Bank":"Bank" };
+  return '<div class="acct-bubble tone-' + (tones[name] || "lav") + '">' +
+    '<span class="acct-ic" aria-hidden="true">' + acctIcon(name) + '</span>' +
+    '<span class="grow"><span class="nm">' + esc(name) + '</span><span class="sub">' + esc(subs[name] || "Bank money") + '</span></span>' +
+    '<span class="vl">' + esc(fmt(accountBalance(name))) + '</span></div>';
+}
+function acctBubblesHTML(compact) {
+  return '<div class="acct-bubbles' + (compact ? " compact" : "") + '" aria-label="Your accounts">' +
+    accountNames().map(acctBubbleHTML).join("") + '</div>';
+}
 function renderAccounts() {
   var sums = monthSums(viewYM);
   $("acctMonth").textContent = ymLabel(viewYM);
@@ -1022,6 +1053,7 @@ function renderAccounts() {
   }
   /* strip shows the 7 months ending at the viewed month */
   $("acctStrip").innerHTML = strip;
+  $("acctBubbles").innerHTML = acctBubblesHTML(false);
   var tb = sumArr(state.banks, function(x){ return +x.balance || 0; });
   var ti = sumArr(state.investments, function(x){ return +x.value || 0; });
   var td = sumArr(state.debts);
@@ -1264,7 +1296,8 @@ function acctValue(kind, item) {
   return +item.amount || 0;
 }
 function openAccountsEditor() {
-  var html = "";
+  var html = '<h2 class="group-title">👛 Your accounts</h2>' + acctBubblesHTML(true) +
+    '<p class="small muted" style="font-weight:800;margin:12px 4px 0;line-height:1.55">Cash is here too ♡ To put money in Cash, tap + and choose Cash for income, or transfer to Cash.</p>';
   Object.keys(ACCT_KINDS).forEach(function(kind){
     var meta = ACCT_KINDS[kind];
     html += '<h2 class="group-title">' + meta.icon + ' ' + meta.title + '</h2>';
