@@ -61,10 +61,6 @@ input,select{font-family:inherit;color:var(--ink)}
 .talk-row{display:flex;gap:10px;margin-top:12px}
 .talk-input{flex:1;min-width:0;background:var(--row);border:2px solid transparent;border-radius:999px;padding:13px 18px;font-size:1rem;font-weight:700;outline:none}
 .talk-input:focus{border-color:var(--lav-deep)}
-.mic-btn{width:52px;height:52px;border-radius:50%;background:var(--grad);color:#fff;flex:none;display:grid;place-items:center;box-shadow:0 6px 22px rgba(249,168,212,.65);font-size:1.3rem}
-.mic-btn.listening{animation:pulse 1.1s ease-in-out infinite}
-@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
-@media (prefers-reduced-motion:reduce){.mic-btn.listening{animation:none}}
 .send-btn{height:52px;padding:0 20px;border-radius:999px;background:var(--yellow-pill);font-weight:900;flex:none}
 .jar-reply{margin-top:12px;background:var(--lav-soft);border-radius:20px;padding:12px 15px;font-weight:800;line-height:1.45}
 .jar-reply:empty{display:none}
@@ -206,17 +202,11 @@ body.on-add .wrap{padding-bottom:0}
 .numpad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:6px 0 16px}
 .numpad button{background:var(--row);border-radius:20px;padding:16px 0;font-family:"Baloo 2",sans-serif;font-size:1.5rem;font-weight:800}
 .numpad button:active{background:var(--lav)}
-.recur-box{background:var(--row);border-radius:24px;padding:16px 18px;margin-bottom:14px;font-weight:800}
-.recur-box .row{flex-wrap:wrap}
-.recur-box input[type=number]{width:74px;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:9px;font-weight:900;text-align:center}
-.recur-box select{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:9px;font-weight:900}
-.add-actions{position:fixed;left:0;right:0;bottom:calc(112px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:45;padding:8px 20px}
+.add-actions{position:fixed;left:0;right:0;bottom:calc(98px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:45;padding:8px 20px}
 body.on-add .toast{bottom:calc(212px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
-.add-actions-inner{max-width:600px;margin:0 auto;display:flex;align-items:center;gap:16px}
-.repeat-btn{width:70px;height:70px;border-radius:50%;background:var(--card);box-shadow:var(--shadow-sm);font-size:1.6rem;flex:none;display:grid;place-items:center;border:2px solid var(--line)}
-.repeat-btn.on{background:var(--lav)}
+.add-actions-inner{max-width:600px;margin:0 auto;display:flex;align-items:center;justify-content:center}
 .save-pill{flex:1;background:var(--yellow-pill);border-radius:999px;padding:22px;font-weight:900;font-size:1.2rem;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:var(--shadow-sm)}
-.add-actions .mic-btn{width:70px;height:70px;font-size:1.6rem}
+.add-actions .save-pill{flex:none;width:min(260px,80vw);padding:15px 26px;font-size:1.08rem;white-space:nowrap}
 .delete-link{display:block;margin:4px auto 0;color:#e11d48;font-weight:900;padding:10px}
 .modal-back{position:fixed;inset:0;background:rgba(41,37,36,.45);z-index:80;display:none;align-items:flex-end;justify-content:center}
 .modal-back.open{display:flex}
@@ -263,7 +253,7 @@ body.on-add .toast{bottom:calc(212px + max(env(safe-area-inset-bottom,0px),var(-
 :root{--ease:cubic-bezier(.22,.61,.36,1);--ease-snap:cubic-bezier(.22,.9,.24,1)}
 button{transition:transform .18s var(--ease),background-color .2s ease,color .2s ease,opacity .2s ease}
 button:active{transform:scale(.97)}
-.add-fab:active,.mic-btn:active,.swap-round:active{transform:scale(.93)}
+.add-fab:active,.swap-round:active{transform:scale(.93)}
 .nav-btn{gap:0;transition:transform .18s var(--ease),background-color .2s ease,color .2s ease,opacity .2s ease,flex-grow .18s var(--ease-snap)}
 .nav-btn .nav-lab{display:inline-block;max-width:0;opacity:0;overflow:hidden;white-space:nowrap;margin-left:0;transition:max-width .18s var(--ease-snap),opacity .14s ease,margin-left .18s var(--ease-snap)}
 .nav-btn.on .nav-lab{max-width:80px;opacity:1;margin-left:6px}
@@ -296,7 +286,7 @@ img{-webkit-user-drag:none}
 .modal-back.closing .modal{animation:sheetOut .2s ease both}
 @media (prefers-reduced-motion:reduce){
 button,.nav-btn .nav-lab,.carousel .months button{transition:none}
-button:active,.add-fab:active,.mic-btn:active,.swap-round:active{transform:none}
+button:active,.add-fab:active,.swap-round:active{transform:none}
 .page-in,.page-in.slide-from-right,.page-in.slide-from-left,.page-fx .donut-zone circle[stroke-dasharray],.page-fx .donut-tag,.page-fx .bud-bar i,.modal-back.open,.modal-back.open .modal,.modal-back.closing,.modal-back.closing .modal{animation:none}
 }
 </style>
@@ -402,14 +392,6 @@ try {
         <span><span class="pick-lab">Account</span><br/><span class="pick-val" id="pickAccountVal">Main Account</span></span>
         <span class="pick-chev" aria-hidden="true">›</span>
       </button>
-      <div class="recur-box hidden" id="recurBox">
-        <div class="row"><span aria-hidden="true">🔁</span><span>Repeat every</span>
-          <input type="number" id="recurNum" min="1" max="99" value="1" aria-label="Repeat every number" />
-          <select id="recurUnit" aria-label="Repeat unit"><option value="days">days</option><option value="weeks">weeks</option><option value="months" selected>months</option></select>
-          <button class="pill-tag" type="button" id="recurOff">Turn off</button>
-        </div>
-        <div class="tiny muted" style="margin-top:8px;font-weight:800">Jar adds it for you each time, from the date above.</div>
-      </div>
       <button class="delete-link hidden" type="button" id="addDelete">Delete this movement</button>
     </div>
   </div>
@@ -465,9 +447,7 @@ try {
 </div></nav>
 
   <div class="add-actions hidden" id="addActions"><div class="add-actions-inner">
-    <button class="repeat-btn" type="button" id="repeatBtn" aria-label="Make it repeat">🔁</button>
     <button class="save-pill" type="button" id="addSave">☁️✓ Save</button>
-    <button class="mic-btn" type="button" id="addMic" aria-label="Say it out loud">🎙️</button>
   </div></div>
 
 <div class="modal-back" id="modalBack">
@@ -1076,7 +1056,7 @@ $("modalBack").addEventListener("click", function(e){
 /* ---------- add screen ---------- */
 var add = { type:"expense", amount:"0", category:null, account:"Airtel Money",
             fromAccount:"Main Account", toAccount:"Airtel Money",
-            editingId:null, recur:false, padOpen:false };
+            editingId:null, padOpen:false };
 function prepareAdd(type, preset) {
   preset = preset || {};
   add.type = preset.type || type || "expense";
@@ -1088,14 +1068,12 @@ function prepareAdd(type, preset) {
   add.fromAccount = preset.fromAccount || "Main Account";
   add.toAccount = preset.toAccount || "Airtel Money";
   add.editingId = preset.id || null;
-  add.recur = false; add.padOpen = false;
+  add.padOpen = false;
   $("addDesc").value = preset.desc || "";
   $("addDate").value = preset.date || todayStr();
   $("addTalkInput").value = "";
   $("addReply").textContent = "";
   $("confirmCard").classList.add("hidden");
-  $("recurBox").classList.add("hidden");
-  $("repeatBtn").classList.remove("on");
   $("numpad").classList.add("hidden");
   $("addDelete").classList.toggle("hidden", !add.editingId);
   renderAdd();
@@ -1205,17 +1183,6 @@ $("modalBody").addEventListener("click", function(e){
   if (b) { add.category = b.getAttribute("data-pick-cat"); closeModal(); renderAdd(); }
 });
 
-/* recurring toggle */
-$("repeatBtn").addEventListener("click", function(){
-  add.recur = !add.recur;
-  $("recurBox").classList.toggle("hidden", !add.recur);
-  $("repeatBtn").classList.toggle("on", add.recur);
-  if (add.recur) toast("It will repeat 🔁 Set how often below.");
-});
-$("recurOff").addEventListener("click", function(){
-  add.recur = false; $("recurBox").classList.add("hidden"); $("repeatBtn").classList.remove("on");
-});
-
 /* save */
 function gentleConfirm(t) {
   var ym = curYM();
@@ -1245,12 +1212,6 @@ $("addSave").addEventListener("click", function(){
     savedTx = state.txs.find(function(t){ return t.id === add.editingId; });
   } else {
     data.id = uid(); state.txs.push(data); savedTx = data;
-    if (add.recur) {
-      var num = Math.max(1, Math.min(99, Math.round(+$("recurNum").value || 1)));
-      var unit = $("recurUnit").value;
-      state.recurring.push({ id:uid(), type:data.type, desc:desc, amount:amount, category:data.category,
-        payment:data.payment, num:num, unit:unit, nextDate:addInterval(data.date, num, unit), active:true });
-    }
   }
   save(); closeAdd(); prepareAdd("expense"); renderAll();
   toast(gentleConfirm(savedTx));
@@ -1497,13 +1458,12 @@ function renderProfile() {
     setRow("☁️", true, "Save backup to cloud", "Pick Google Drive or another app", "cloud") +
     setRow("⬆️", true, "Import backup", "Bring a backup file back in", "import") +
     '<details class="set-row"><summary>ℹ️ Tutorial</summary><div class="detail-body">' +
-    'Tap the sparkly + button, then type or say a sentence inside Add: “I spent 5,000 on lunch”, “bus 1,500 Airtel Money”, “salary 100,000 bank”. ' +
+    'Tap the sparkly + button, then type a sentence inside Add: “I spent 5,000 on lunch”, “bus 1,500 Airtel Money”, “salary 100,000 bank”. ' +
     'Jar fills the screen in and waits for you to check it before saving — she never saves on her own. ' +
     'Inside Add you can also ask: “how much is left this month?” or “what did I spend most on?” ' +
     'Swipe a movement left to delete it, tap it to edit. Budget shows what is available per category; Insights tells you if you are broke or not; Accounts shows your balance and movements.</div></details>' +
     '<details class="set-row"><summary>💬 Help &amp; support</summary><div class="detail-body">' +
     'Jar lives only on this phone — no account, no sign-in, nothing is sent anywhere on its own. ' +
-    'Voice uses your phone\'s own speech recognition when it is available; if it is not, typing the same sentence works just as well. ' +
     'Under “Your data” above, Export backup downloads everything as one file, and Save backup to cloud lets you pick Google Drive (or another app) yourself — then Import backup brings that file back in whenever you need it.</div></details>' +
     '<button class="danger-pill" type="button" data-set="reset">🗑️ Reset Jar on this phone</button>' +
     '<p class="small muted" style="text-align:center;font-weight:800;margin:18px 0 8px">Made with ♡ · Jar</p>';
@@ -1889,51 +1849,7 @@ function handleTalk(text, fromAdd) {
   $("addReply").textContent = "Got it, bestie 🎀 Have a quick check, then tap Save.";
 }
 
-/* ---------- voice ---------- */
-function startVoice(btn, onText, replyEl) {
-  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) {
-    replyEl.textContent = "Voice isn't available in this browser, lovely — type the same sentence here and Jar will fill it in just the same 🎀";
-    return;
-  }
-  var rec;
-  try { rec = new SR(); } catch (e) {
-    replyEl.textContent = "Voice couldn't start here — typing works just as well ♡";
-    return;
-  }
-  rec.lang = "en-GB"; rec.interimResults = true; rec.maxAlternatives = 1;
-  btn.classList.add("listening");
-  replyEl.textContent = "Listening… tell Jar, bestie 🎙️";
-  var finalText = "";
-  rec.onresult = function(e) {
-    var interim = "";
-    for (var i = e.resultIndex; i < e.results.length; i++) {
-      if (e.results[i].isFinal) finalText += e.results[i][0].transcript;
-      else interim += e.results[i][0].transcript;
-    }
-    replyEl.textContent = "“" + (finalText || interim) + "”";
-  };
-  rec.onerror = function(e) {
-    btn.classList.remove("listening");
-    if (e.error === "not-allowed" || e.error === "service-not-allowed")
-      replyEl.textContent = "The microphone is blocked, lovely — allow it in your browser settings, or just type the sentence here 🎀";
-    else if (e.error === "no-speech")
-      replyEl.textContent = "I didn't hear anything that time — try again, or type it here ♡";
-    else
-      replyEl.textContent = "Voice had a little hiccup — typing the same sentence works just as well ♡";
-  };
-  rec.onend = function() {
-    btn.classList.remove("listening");
-    if (finalText.trim()) onText(finalText.trim());
-  };
-  try { rec.start(); } catch (e) {
-    btn.classList.remove("listening");
-    replyEl.textContent = "Voice couldn't start here — typing works just as well ♡";
-  }
-}
-$("addMic").addEventListener("click", function(){
-  startVoice($("addMic"), function(t){ $("addTalkInput").value = t; handleTalk(t, true); }, $("addReply"));
-});
+/* ---------- tell Jar (typing) ---------- */
 $("addTalkSend").addEventListener("click", function(){ handleTalk($("addTalkInput").value, true); });
 $("addTalkInput").addEventListener("keydown", function(e){ if (e.key === "Enter") handleTalk($("addTalkInput").value, true); });
 
