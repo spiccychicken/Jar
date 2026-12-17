@@ -254,8 +254,11 @@ body.on-add .wrap{padding-bottom:0}
 .bud-edit-row .nm{font-weight:900;flex:1;min-width:0}
 .bud-edit-row input{width:150px;background:var(--row);border:2px solid transparent;border-radius:16px;padding:12px 14px;font-weight:900;font-size:1rem;text-align:right;outline:none}
 .bud-edit-row input:focus{border-color:var(--lav-deep)}
-.toast{position:fixed;left:50%;transform:translate(-50%,90px);bottom:calc(118px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:90;background:#292524;color:#fff;border-radius:28px;padding:14px 22px;font-weight:900;display:flex;gap:16px;align-items:center;transition:transform .25s ease;max-width:92vw;text-align:center;box-shadow:var(--shadow)}
-.toast{opacity:0;visibility:hidden;pointer-events:none}.toast.show{transform:translate(-50%,0);opacity:1;visibility:visible;pointer-events:auto}.toast button{color:#f9a8d4;font-weight:900}
+.toast{position:fixed;left:50%;transform:translate(-50%,16px);bottom:calc(96px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:90;background:#292524;color:#fff;border-radius:22px;padding:10px 18px;font-weight:800;font-size:.95rem;line-height:1.35;display:flex;gap:14px;align-items:center;justify-content:center;transition:transform .25s ease,opacity .2s ease,visibility .2s;max-width:min(88vw,400px);text-align:center;box-shadow:var(--shadow);opacity:0;visibility:hidden;pointer-events:none}
+.toast.show{transform:translate(-50%,0);opacity:1;visibility:visible;pointer-events:auto}.toast button{color:#f9a8d4;font-weight:900}
+/* saving shows just a tiny soft pill: one word, "Saved" */
+.toast.mini{background:var(--lav);color:var(--ink);border-radius:999px;padding:6px 16px;font-size:.85rem;font-weight:800;box-shadow:var(--shadow-sm);pointer-events:none}
+@media (prefers-reduced-motion:reduce){.toast{transition:opacity .15s ease,visibility .15s}}
 .reminder-banner{margin:16px 18px 0;background:var(--yellow);border-radius:22px;padding:14px 17px;display:flex;gap:10px;align-items:center;font-weight:800}
 
 /* opening splash — just the word Jar, large, fades into Home */
@@ -485,7 +488,7 @@ try {
 </div>
 <input type="file" id="importFile" accept="application/json,.json" class="hidden" aria-hidden="true" />
 <input type="file" id="avatarFile" accept="image/*" class="hidden" aria-hidden="true" />
-<div class="toast" id="toast"><span id="toastMsg"></span><button type="button" id="toastUndo" class="hidden">Undo</button></div>
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button type="button" id="toastUndo" class="hidden">Undo</button></div>
 <script>
 "use strict";
 var STORE_KEY = "jar.pages.v1";
@@ -674,12 +677,15 @@ function applyTheme() {
 
 /* ---------- toast / undo ---------- */
 var lastDeleted = null;
-function toast(msg, withUndo, ms) {
+function toast(msg, withUndo, ms, mini) {
   var t = $("toast"); $("toastMsg").textContent = msg;
   $("toastUndo").classList.toggle("hidden", !withUndo);
+  t.classList.toggle("mini", !!mini);
   t.classList.add("show"); clearTimeout(t._h);
   t._h = setTimeout(function(){ t.classList.remove("show"); if (withUndo) lastDeleted = null; }, ms || (withUndo ? 5200 : 2600));
 }
+/* after saving anything: just the word "Saved" in a tiny pill at the bottom */
+function toastSaved() { toast("Saved", false, 1500, true); }
 $("toastUndo").addEventListener("click", function(){
   if (!lastDeleted) return;
   state.txs.push(lastDeleted); lastDeleted = null;
@@ -1733,26 +1739,14 @@ $("modalBody").addEventListener("click", function(e){
 });
 
 /* save */
-function gentleConfirm(t) {
-  var ym = curYM();
-  if (t.type === "income") return "Saved ♡ " + fmt(t.amount) + " in." + (budgetBase(ym) > 0 ? " Left this month: " + fmt(leftThisMonth(ym)) + " 🎀" : " 🎀");
-  if (t.type === "transfer") return "Moved ♡ " + fmt(t.amount) + " from " + t.fromAccount + " to " + t.toAccount + ".";
-  var budget = +(state.settings.catBudgets || {})[t.category] || 0;
-  var extra = budget > 0
-    ? " " + t.category + " available: " + fmt(budget - catSpent(ym, t.category)) + "."
-    : (budgetBase(ym) > 0 ? " Left this month: " + fmt(leftThisMonth(ym)) + "." : " Spent this month: " + fmt(monthSums(ym).exp) + ".");
-  return "Saved, bestie ♡ " + t.desc + " · " + fmt(t.amount) + "." + extra + " No guilt, just noted ♡";
-}
 function commitAdd(data) {
-  var savedTx;
   if (add.editingId) {
     state.txs = state.txs.map(function(t){ return t.id === add.editingId ? Object.assign({}, t, data) : t; });
-    savedTx = state.txs.find(function(t){ return t.id === add.editingId; });
   } else {
-    data.id = uid(); state.txs.push(data); savedTx = data;
+    data.id = uid(); state.txs.push(data);
   }
   save(); closeAdd(); prepareAdd("expense"); renderAll();
-  toast(gentleConfirm(savedTx));
+  toastSaved();
 }
 function saveAdd() {
   /* One tap only: if she told Jar in words ("food 1500", "food fifteen
@@ -1817,7 +1811,7 @@ function openBudgetEditor() {
       if (v > 0) state.settings.catBudgets[inp.getAttribute("data-bud-cat")] = v;
       else delete state.settings.catBudgets[inp.getAttribute("data-bud-cat")];
     });
-    save(); closeModal(); renderAll(); toast("Budgets saved ♡ Left this month: " + fmt(leftThisMonth(curYM())));
+    save(); closeModal(); renderAll(); toastSaved();
   });
 }
 
@@ -1897,7 +1891,7 @@ function openCashForm(mode) {
     var amount = Math.max(0, Math.round(+$("cashAmt").value || 0));
     if (adding) state.cashAmount = (+state.cashAmount || 0) + amount;
     else state.cashAmount = amount - txAccountNet("Cash");
-    save(); renderAll(); openAccountsEditor(); toast("Saved ♡");
+    save(); renderAll(); openAccountsEditor(); toastSaved();
   });
 }
 function openAcctForm(kind, item) {
@@ -1935,7 +1929,7 @@ function openAcctForm(kind, item) {
     else obj.amount = base;
     if (kind === "lent") obj.repaid = $("acctRepaid").value === "yes";
     if (!item) state[kind].push(obj);
-    save(); renderAll(); openAccountsEditor(); toast("Saved ♡");
+    save(); renderAll(); openAccountsEditor(); toastSaved();
   });
 }
 $("editAccountsBtn").addEventListener("click", openAccountsEditor);
@@ -2090,7 +2084,7 @@ function renderProfile() {
           try { Notification.requestPermission(); } catch (e) {}
         }
       }
-      save(); renderAll(); toast("Saved ♡");
+      save(); renderAll(); toastSaved();
     });
   });
   $("profileBody").querySelectorAll("[data-set]").forEach(function(b){
@@ -2121,14 +2115,14 @@ function profileAction(action) {
   });
   else if (action === "currency") choiceModal("Currency",
     [["TZS","TZS — Tanzanian shilling"],["KES","KES — Kenyan shilling"],["USD","$ — US dollar"],["EUR","€ — Euro"],["GBP","£ — Pound"]],
-    s.currency || "TZS", function(v){ s.currency = v; save(); renderAll(); toast("Currency saved ♡"); });
+    s.currency || "TZS", function(v){ s.currency = v; save(); renderAll(); toastSaved(); });
   else if (action === "income") simplePrompt("Monthly income", "Expected each month (" + sym() + ")", +s.monthlyIncome || "", "number", function(v){
-    s.monthlyIncome = Math.max(0, Math.round(+v || 0)); save(); renderAll(); toast("Saved ♡");
+    s.monthlyIncome = Math.max(0, Math.round(+v || 0)); save(); renderAll(); toastSaved();
   });
   else if (action === "budget") openBudgetEditor();
   else if (action === "theme") choiceModal("Theme",
     [["auto","Auto — follow my phone"],["light","Light"],["dark","Night 🌙"]],
-    s.theme || "auto", function(v){ s.theme = v; save(); applyTheme(); renderProfile(); toast(v === "dark" ? "Night theme on 🌙" : "Theme saved ♡"); });
+    s.theme || "auto", function(v){ s.theme = v; save(); applyTheme(); renderProfile(); toastSaved(); });
   else if (action === "reminderDetail") {
     openModal("Reminder",
       '<div class="field"><label for="remTime">Time</label><input id="remTime" type="time" value="' + esc(s.reminderTime || "20:00") + '" /></div>' +
@@ -2137,7 +2131,7 @@ function profileAction(action) {
     $("remSave").addEventListener("click", function(){
       s.reminderTime = $("remTime").value || "20:00";
       s.reminderText = $("remText").value.trim();
-      save(); closeModal(); renderAll(); toast("Reminder saved 🔔");
+      save(); closeModal(); renderAll(); toastSaved();
     });
   }
   else if (action === "addCategory") openCategoryForm(null);
@@ -2200,7 +2194,7 @@ function openCategoryForm(idx) {
         }
       }
     }
-    save(); closeModal(); renderAll(); toast("Category saved ♡");
+    save(); closeModal(); renderAll(); toastSaved();
   });
 }
 /* ---------- backup: export / cloud share / import ---------- */
